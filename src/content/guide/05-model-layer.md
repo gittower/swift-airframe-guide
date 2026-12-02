@@ -1,10 +1,10 @@
 ---
 title: "The Model Layer"
-description: "The Model is the source of truth, and it stays trustworthy because of one rule applied without exception: every mutation, from every source, funnels through a single manager. This chapter shows how the pieces that make that funnel work fit together — the model and its queries, the environment that owns a domain's shared resources, the manager, the jobs it enqueues, the runner that orders them and the activity store their runs report to — then ten subchapters go deeper on each."
+description: "The Model is the source of truth, and it stays trustworthy because of one rule applied without exception: every mutation, from every source, funnels through a single manager. This chapter shows how the pieces that make that funnel work fit together — the model and its queries, the environment that owns a domain's shared resources, the manager, the jobs it enqueues, the runner that orders them and the activity store their runs report to — then eleven subchapters go deeper on each, ending with what happens when it fails."
 order: 5
 ---
 
-The Model is the source of truth, and it stays trustworthy because of one rule applied without exception: every mutation, from every source, funnels through a single manager. This chapter shows how the pieces that make that funnel work fit together — the model and its queries, the environment that owns a domain's shared resources, the manager, the jobs it enqueues, the runner that orders them and the activity store their runs report to — then ten subchapters go deeper on each.
+The Model is the source of truth, and it stays trustworthy because of one rule applied without exception: every mutation, from every source, funnels through a single manager. This chapter shows how the pieces that make that funnel work fit together — the model and its queries, the environment that owns a domain's shared resources, the manager, the jobs it enqueues, the runner that orders them and the activity store their runs report to — then eleven subchapters go deeper on each, ending with what happens when it fails.
 
 ## The underlying principle
 
@@ -84,6 +84,15 @@ Each piece has one job, and one subchapter:
 - <strong>Jobs</strong> — `PullNotesJob`, `RenameNoteJob`. One struct per operation, its intent frozen at submission: the notebook's ID and what the caller asked for, nothing else. It reaches its client, its storage and its store itself, where each hop is visible — `perform` off the main actor, `finalize` on it. The job settles its own result. <a href="/guide/05-4-jobs">Chapter 5.4</a>.
 - <strong>The runner</strong> — `SerialTaskRunner`, or `GroupedTaskRunner` once reads should overlap. It closes the gap `@MainActor` leaves open across an `await`: a job's whole lifecycle, handlers included, finishes before a conflicting job starts. <a href="/guide/05-5-runners-and-scheduling">Chapter 5.5</a>.
 - <strong>The activity store</strong> — `ActivityStore.shared`, one for the app. A row per run, keyed by the run's ID and written only from a job's main-actor `handle` as the runner delivers the run's start, progress and end — `@Observable` for that reason, read by whichever screens care. <a href="/guide/05-6-progress-and-activities">Chapter 5.6</a>.
+
+## Who calls a manager
+
+Everything that calls into the model layer sits above it, and the callers on the mutate path come in two kinds:
+
+- <strong>An Action, through its action controller</strong>, for a write that has identity: it can fail in a way the user must act on, takes long enough to watch, or is worth tracking. The action controller offers the operation as an `async throws` function, and whoever starts the write goes through that function — a user's gesture, a sheet's flow controller running an operation that lives and dies with the sheet, a background controller on a timer. None of them builds the Action or calls the manager for that write itself. Whether the operation is contained in one window or visible everywhere decides who owns its lifetime, not whether it is an Action. <a href="/guide/06-actions-and-controllers">Chapter 6</a>.
+- <strong>A direct call</strong>, for a write without identity: instant, local, nothing the user could act on if it failed — toggling a note's pinned flag, a reusable control storing the one setting it edits through its component controller (<a href="/guide/07-1-views">Chapter 7.1</a>).
+
+Callers on the read path never call a manager for state; they query the model. And whatever a manager throws is already the domain's own error, mapped once below the manager's surface, which every caller above passes on unchanged — <a href="/guide/05-11-errors">Chapter 5.11</a>.
 
 ## One write, end to end
 
@@ -181,9 +190,9 @@ The first six subchapters build the heavy shape one object at a time, in the ord
 
 The next three apply all of it. <a href="/guide/05-7-model-shapes">Model Shapes</a> is the catalog above, with code for every row. <a href="/guide/05-8-execution-strategies">Execution Strategies</a> covers what "correct" means when the same operation fires twice — cancel-and-replace, serial, coalesce, gate — each worked through in the notebook app. <a href="/guide/05-9-cancellation">Cancellation</a> covers the caller's task as the one handle, what a cancelled job may leave behind, the three scopes, external processes, and how cancellation meets each strategy.
 
-The last one names the database. <a href="/guide/05-10-core-data-models">Core Data Models</a> covers the two database-backed shapes when the database is Core Data: the stack and its two contexts, the entity as the model, queries on the main context, crossing into background work by object ID, where the save goes, the one static that may save, normalisation and validation, and testing on the in-memory stack.
+The last two cover what the earlier ones leave open. <a href="/guide/05-10-core-data-models">Core Data Models</a> names the database, and covers the two database-backed shapes when the database is Core Data: the stack and its two contexts, the entity as the model, queries on the main context, crossing into background work by object ID, where the save goes, the one static that may save, normalisation and validation, and testing on the in-memory stack. <a href="/guide/05-11-errors">Errors</a> covers what a failure looks like on its way out of the layer: one error type per domain, shaped as a struct with a code, mapped once where a library's error becomes the domain's, with texts the user can read and details kept apart, and what each place above shows of it.
 
-## The rules that hold across all ten
+## The rules that hold across all eleven
 
 <div class="rule">
 <span class="rule-label">The rules</span>
@@ -193,6 +202,8 @@ The last one names the database. <a href="/guide/05-10-core-data-models">Core Da
 <strong>Entered on the main actor, confined off it.</strong> The model layer is always entered on the main actor. A job's stored properties are its intent, <code>Sendable</code> and frozen at submission, and it reaches everything else itself, naming each hop where it happens. Its <code>perform</code> runs off the main actor; its <code>finalize</code> and <code>handle</code> run on it and are the only places a result is applied, published, recorded or reported. Workers never reach back into a manager, an activity or a view.
 
 <strong>One shape at the boundary.</strong> A manager's public methods are plain <code>async</code>, never a returned <code>Task</code>, and reach the runner only through the framework's <code>enqueue</code>. A manager owns nothing but its environment, hands jobs nothing but intent, never calls another manager, and never does anything with a job's result. The environment provides and never performs, and is invisible to every caller of the layer.
+
+<strong>One mapping for errors.</strong> A library's error becomes the domain's error once, in the job's <code>perform</code> or the manager function that called the library, and <code>CancellationError</code> passes through unchanged. A manager throws nothing else, and nothing above it maps again.
 
 </div>
 

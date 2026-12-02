@@ -260,7 +260,7 @@ func draftSummary() async throws -> String {
 
 Declaring `.draft` as a <em>write</em> group is what keeps the sheet's view coherent: a second request queues behind the first; a cancelled queued request never starts, so it never gets a row; and a cancelled running one settles — its accepted progress delivered, its `.ended` marking the row cancelled — before the next run's `.started` creates a fresh row. The sheet always reads the newest draft row of its notebook and observes a clean sequence without any request bookkeeping. Adopting and saving the draft is a separate operation.
 
-The sheet's view controller reads the row like any other state, and owns the request through the task it created around the manager call — the consumer side that <a href="/guide/05-9-cancellation">Chapter 5.9</a> completes:
+The sheet's view controller reads the row like any other state. The request itself belongs to the sheet's view state controller, which keeps the task it created around the manager call and cancels it when asked — the consumer side that <a href="/guide/05-9-cancellation">Chapter 5.9</a> completes:
 
 ```swift
 // In the preview sheet's view controller:
@@ -277,7 +277,7 @@ func observeState() {
 
 ## Two layers of in-flight state
 
-An activity is progress state. It is not the operation. The Action from <a href="/guide/06-1-actions">Chapter 6.1</a> — or the view controller's task, or the background controller that fired on a timer — owns execution and cancellation; the activity only says what is happening right now, for anyone who cares to look. An Action's own `status` already drives the progress window of the gesture that started it. Activities exist for the consumers that <em>aren't</em> that Action: a sync badge in every window, a row indicating its note is being summarised, an activity list of everything in flight.
+An activity is progress state. It is not the operation. The Action from <a href="/guide/06-1-actions">Chapter 6.1</a> — or a screen's view state controller or flow controller, or the background controller that fired on a timer — owns execution and cancellation; the activity only says what is happening right now, for anyone who cares to look. An Action's own `status` already drives the progress window of the gesture that started it. Activities exist for the consumers that <em>aren't</em> that Action: a sync badge in every window, a row indicating its note is being summarised, an activity list of everything in flight.
 
 So the default is not to make a job visible. Conform to `ProgressReportingJob` when a non-Action consumer needs to observe an operation's runs, and never grow per-manager `isPullRunning` flags in its place — <a href="/guide/05-3-the-manager">Chapter 5.3</a>.
 

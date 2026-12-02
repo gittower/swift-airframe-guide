@@ -12,29 +12,33 @@ A caller cancels the `Task` it created around an `async` call, and the rest foll
 When non-async code — a button action, a view controller lifecycle method — invokes an `async` method, it creates a `Task`. That task is the cancellation handle. Managers do not return cancellation tokens, and jobs do not expose one: Swift concurrency propagates cancellation through the entire `await` chain on its own.
 
 ```swift
-// In the preview sheet's view controller — the consumer of draftSummary() from Chapter 5.6
+// In the preview sheet's view state controller — the consumer of draftSummary() from Chapter 5.6
 private var loadingTask: Task<Void, Error>?
 
 func loadSummary() {
     loadingTask?.cancel()
-    state.summary = nil
+    model.summary = nil
     loadingTask = Task {
         let summary = try await NoteManager.shared(for: notebook).draftSummary()
         try Task.checkCancellation()   // a replacement request may have superseded us
-        state.summary = summary
+        model.summary = summary
     }
 }
 
-func dismiss() {
+func cancel() {
     loadingTask?.cancel()
 }
 ```
 
-Only store the task when cancellation is a real requirement — a view dismissed mid-load, a newer request superseding an older one. A quick fire-and-forget call needs nothing beyond `Task { try? await … }`. An Action, per <a href="/guide/06-1-actions">Chapter 6.1</a>, owns its task the same way and exposes `cancel()` to the UI; a view state controller owns its `loadTask` the same way, per <a href="/guide/07-2-view-state">Chapter 7.2</a>.
+Only store the task when cancellation is a real requirement — a view dismissed mid-load, a newer request superseding an older one. A quick fire-and-forget call needs nothing beyond `Task { try? await … }`.
+
+<strong>On a screen, the task belongs to the controller that runs the work, not to the view controller.</strong> The view state controller above keeps the task of its load; a flow controller keeps the task of the flow it runs and cancels it in its own `cancel()`. The view controller keeps no task: when the sheet closes, it calls the controller's `cancel()`. <a href="/guide/07-2-view-state">Chapter 7.2</a> has both kinds of controller.
+
+<strong>One layer up, the same shape.</strong> An action controller's operation is a plain `async throws` function too. `ActionManager.dispatch(_:)` hands back a task and is the primitive; the action controller awaits that task under a cancellation handler that cancels the Action, so the caller's own task stays the one handle for the whole operation and no caller ever receives the dispatch's task. <a href="/guide/06-2-action-controllers">Chapter 6.2</a> shows it.
 
 ## One handle, end to end
 
-The `enqueue` a manager gets from its enqueuing protocol in <a href="/guide/05-3-the-manager">Chapter 5.3</a> is what turns the caller's task into the one handle for queued work: it adds the job to the runner, then awaits the runner's task under a cancellation handler that cancels it. Here is what `dismiss()` above actually does while a draft is being generated:
+A manager's public surface is plain `async`, never a returned `Task` (<a href="/guide/05-3-the-manager">Chapter 5.3</a>), so the caller's task is the only handle there is — and `withTaskCancellationHandler` is the bridge that connects it to the queued work. The `enqueue` a manager gets from its enqueuing protocol is where that bridge lives: it adds the job to the runner, then awaits the runner's task under a cancellation handler that cancels it. Here is what `cancel()` above actually does while a draft is being generated:
 
 1. `loadingTask.cancel()` sets the flag on the caller's task.
 1. The cancellation handler inside `enqueue` fires and cancels the runner's task for `DraftSummaryJob`.
@@ -48,31 +52,31 @@ Nothing in that list needed a special API on the manager, the job or the client.
 
 ## Two things every link must do
 
-<strong>Never swallow `CancellationError`.</strong> A client that catches errors internally must re-throw cancellation rather than mapping it into a domain error — otherwise the caller's `cancel()` has no observable effect, and the operation reports a failure that never happened.
+<strong>Never swallow `CancellationError`.</strong> Code that catches errors to map them — a job's `perform` mapping the client's errors into `SyncError`, a client mapping its own — must let cancellation through rather than mapping it into a domain error. Otherwise the caller's `cancel()` has no observable effect, and the operation reports a failure that never happened.
 
 ```swift
 // ❌ Loses cancellation
-func fetchNotes(in notebookID: NotebookID) async throws -> [Note] {
+nonisolated func perform() async throws -> [Note] {
     do {
-        return try await decode(session.data(for: request))
+        return try await SyncClient(config: .shared).fetchNotes(in: notebookID)
     } catch {
-        throw SyncError.networkFailure     // CancellationError is gone
+        throw SyncError(error)             // CancellationError is gone
     }
 }
 
 // ✅ Preserves it
-func fetchNotes(in notebookID: NotebookID) async throws -> [Note] {
+nonisolated func perform() async throws -> [Note] {
     do {
-        return try await decode(session.data(for: request))
+        return try await SyncClient(config: .shared).fetchNotes(in: notebookID)
     } catch is CancellationError {
         throw CancellationError()
     } catch {
-        throw SyncError.networkFailure
+        throw SyncError(error)
     }
 }
 ```
 
-A domain-specific cancelled case — `SyncError.cancelled` — is fine as long as it propagates and the job's `finalize` and `handle` recognise it. What matters is that the caller learns the operation was cancelled, not that it "failed".
+Cancellation gets no code of its own in the domain's error type. `CancellationError` stays `CancellationError` through every mapping, which is how `finalize`, `handle` and the caller learn the operation was cancelled rather than that it "failed" — <a href="/guide/05-11-errors">Chapter 5.11</a> has the mapping.
 
 <strong>Check cancellation before writing state.</strong> After an `await`, before a result lands in state, check whether the task was cancelled. This is the `checkCancellation` line in every cancel-and-replace example in <a href="/guide/05-8-execution-strategies">Chapter 5.8</a>, and it is what keeps a superseded request from overwriting its replacement's result. Inside a job the same check sits between meaningful steps of `perform`, so work stops where it is still safe to stop.
 

@@ -1,11 +1,11 @@
 ---
 title: "The Manager"
-description: "A manager is the entry point to the model layer for one group of related operations: it turns public async calls into enqueued jobs on its environment's runner and nothing else. This subchapter covers the one shape every public method takes, the framework protocol that supplies the plumbing underneath it, what that plumbing does, the rule that managers never call each other, and the two things a manager is tempted to keep but must not."
+description: "A manager is the entry point to the model layer for one group of related operations: it turns public async calls into enqueued jobs on its environment's runner and nothing else. This subchapter covers the one shape every public method takes, the framework protocol that supplies the plumbing underneath it, what that plumbing does, the rule that managers never call each other, what a manager throws, and the two things a manager is tempted to keep but must not."
 order: 5
 subOrder: 3
 ---
 
-A manager is the entry point to the model layer for one group of related operations: it turns public `async` calls into enqueued jobs on its environment's runner and nothing else. This subchapter covers the one shape every public method takes, the framework protocol that supplies the plumbing underneath it, what that plumbing does, the rule that managers never call each other, and the two things a manager is tempted to keep but must not.
+A manager is the entry point to the model layer for one group of related operations: it turns public `async` calls into enqueued jobs on its environment's runner and nothing else. This subchapter covers the one shape every public method takes, the framework protocol that supplies the plumbing underneath it, what that plumbing does, the rule that managers never call each other, what a manager throws, and the two things a manager is tempted to keep but must not.
 
 ## One shape for every public entry point
 
@@ -114,13 +114,22 @@ On the serial runner `enqueue` accepts any job. <a href="/guide/05-5-runners-and
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-A manager groups related functions that perform model-layer work. <strong>It never calls another manager.</strong> Composing manager functions is reserved for the layer above — an Action's `main()` awaiting two managers in sequence, as `MoveNoteAction` does in <a href="/guide/06-1-actions">Chapter 6.1</a>, or a background controller calling one on a timer.
+A manager groups related functions that perform model-layer work. <strong>It never calls another manager.</strong> Composing manager functions is reserved for the layer above — an Action's `execute()` awaiting two managers in sequence, as `MoveNoteAction` does in <a href="/guide/06-1-actions">Chapter 6.1</a>, or a background controller calling one on a timer.
 
 </div>
 
 Two reasons. A manager that calls a sibling on the same runner enqueues a conflicting job and waits for it from inside its own reservation — the deadlock <a href="/guide/05-4-jobs">Chapter 5.4</a> forbids for jobs, one level up. And the dependency graph between managers would be invisible at the call site: an Action that unlinks a note through one notebook's manager and links it through another's shows the choreography; a `move` that did both internally hides it. If two managers keep needing the same step, that step is a job both can enqueue, or a function on a library below the model — not a call across managers.
 
-The related line — whether a piece of work is a manager function at all, or the choreography of one user intent that belongs in an Action — is Chapter 6.1's test: would two different Actions reasonably call this from inside their own `main()`? If yes, it is a manager function, even if it makes several calls under the hood. A manager function that posts a user-visible notification, registers undo, or sequences several atomic operations has drifted into Action territory.
+The related line — whether a piece of work is a manager function at all, or the choreography of one user intent that belongs in an Action — is Chapter 6.1's test: would two different Actions reasonably call this from inside their own `execute()`? If yes, it is a manager function, even if it makes several calls under the hood. A manager function that posts a user-visible notification, registers undo, or sequences several atomic operations has drifted into Action territory.
+
+## What a manager throws
+
+A manager's public methods throw the domain's error — `SyncError` for everything that talks to the sync server — and `CancellationError` for a cancelled run. Nothing else. The mapping from a library's error happens below the manager's surface, once: in the job's `perform` when a job calls the library, or in the manager function itself when it calls the library directly. Actions, action controllers and everything above them pass the error on unchanged and never map it again.
+
+- <strong>A package that provides a manager provides a ready one.</strong> `NotebookCore` is the package the app's model lives in, and it ships `NoteManager`, so the errors `NoteManager` throws are public types of `NotebookCore`, with codes the app can switch on and texts it can show as they are. The app never sees `SyncClient`'s own errors.
+- <strong>A manager whose operations all run through one private funnel maps there.</strong> A manager that calls a library directly, without jobs, maps in that one place, with the operation the funnel already names, and lets `CancellationError` through — so no public method maps on its own.
+
+The error type itself — one per domain, a struct with a code, where it lives — and what each place shows of it are <a href="/guide/05-11-errors">Chapter 5.11</a>.
 
 ## Two things a manager must not keep
 
@@ -136,6 +145,7 @@ The related line — whether a piece of work is a manager function at all, or th
 - A job carrying a dependency handed in by the manager — a client, a store, an activity. The manager passes intent; the job reaches the rest itself.
 - A manager with its own `static let shared` and a private runner in a domain that has an environment — two queues over one resource.
 - A manager or job setting a model's properties one by one, or walking its relationships, where a named mutating method on the model could do it — the manager owns the unit of work, the model owns how its own state changes, per <a href="/guide/05-1-the-model">Chapter 5.1</a>.
+- A manager whose public methods throw a library's raw errors, leaving the Action or the action controller to map them — also when the manager is a package's own.
 - A manager calling another manager, or a manager method that reads state, `await`s, and writes state with no strategy chosen — <a href="/guide/05-8-execution-strategies">Chapter 5.8</a>.
 
 <div class="seealso">

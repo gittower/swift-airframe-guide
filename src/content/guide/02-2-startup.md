@@ -35,6 +35,7 @@ Initializers only call into the Model layer. They never start a controller and n
 Phase 1 has a concrete shape: a fixed sequence of small types, one per subsystem, each conforming to one protocol. This is where the `configure(_:)` calls from <a href="/guide/02-5-object-wiring">Object Wiring</a> happen — one initializer per subsystem, so the launch-ordering decisions live in one visible sequence instead of being scattered across lazy accessors.
 
 ```swift
+@MainActor
 protocol AppInitializing {
     /// Configure one subsystem so everything downstream can assume it's ready.
     /// Fast, Model layer only — see the rule above.
@@ -91,6 +92,7 @@ struct SyncInitializer: AppInitializing {
             clientIdentity: AppInfo.clientIdentity,
             syncDirectory: FileLocations.syncDirectory
         ))
+        SyncManager.shared.loadSavedSession()   // the first load, named — never hidden in an init
     }
 }
 ```
@@ -99,6 +101,7 @@ What keeps the chain healthy:
 
 - <strong>One subsystem per initializer.</strong> `PersistenceInitializer` sets up persistence and nothing else. When a new subsystem arrives it gets a new entry, the array grows by one line, and the whole launch order stays readable at a glance.
 - <strong>Configuration, not work.</strong> An initializer makes a subsystem <em>usable</em> — registers defaults, opens a store, sets a config. It never does the subsystem's job: no reloads, no network calls, no scanning the library. That work belongs to the controllers started in phase 4, which are written assuming this configuration already happened.
+- <strong>A first load is an explicit call, right after `configure`.</strong> When readers expect a subsystem's saved state the moment it is usable — the signed-in session, read from disk — the initializer loads it by name, as `SyncInitializer` does. Never from a shared instance's `init`: a reader that only touches `SyncStore.shared` never creates `SyncManager`, so a load hidden there may not have run (<a href="/guide/02-5-object-wiring">Object Wiring</a>). A local read is fine here; anything that goes over the network still waits for phase 4.
 - <strong>`uninitialize` is the mirror, rarely needed.</strong> It runs in reverse order during the termination handshake, and most initializers keep the empty default. It earns its keep for the few subsystems with real shutdown obligations — flushing a store, ending a sync session cleanly.
 
 ## The readiness gate

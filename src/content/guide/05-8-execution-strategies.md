@@ -159,11 +159,11 @@ public final class SyncManager {
     private var isSigningIn = false
 
     public func signIn(with credentials: Credentials) async throws {
-        guard !isSigningIn else { throw SyncError.signInAlreadyInProgress }
+        guard !isSigningIn else { throw SyncError(.signInAlreadyInProgress) }
         isSigningIn = true
         defer { isSigningIn = false }
 
-        let session = try await client.signIn(credentials)       // network
+        let session = try await mappingErrors { try await client.signIn(credentials) }   // network; the funnel is Chapter 5.11's
         SyncStore.shared.applySession(session)                    // back on the main actor
         SyncStore.statusDidChange()
     }

@@ -1,11 +1,11 @@
 ---
 title: "Jobs"
-description: "A job is one operation as a value: its intent frozen at submission, its background work performed off the main actor, its result settled on the main actor before the runner lets the next conflicting job start. This subchapter covers why a struct and not a closure, the protocol and its ordering guarantee, why a job carries only its intent and reaches everything else itself, a complete job, the three things a job can do with its result, where a failure is recorded, and the one deadlock to never write."
+description: "A job is one operation as a value: its intent frozen at submission, its background work performed off the main actor, its result settled on the main actor before the runner lets the next conflicting job start. This subchapter covers why a struct and not a closure, the protocol and its ordering guarantee, why a job carries only its intent and reaches everything else itself, a complete job, the three things a job can do with its result, where a failure is mapped and recorded, and the one deadlock to never write."
 order: 5
 subOrder: 4
 ---
 
-A job is one operation as a value: its intent frozen at submission, its background work performed off the main actor, its result settled on the main actor before the runner lets the next conflicting job start. This subchapter covers why a struct and not a closure, the protocol and its ordering guarantee, why a job carries only its intent and reaches everything else itself, a complete job, the three things a job can do with its result, where a failure is recorded, and the one deadlock to never write.
+A job is one operation as a value: its intent frozen at submission, its background work performed off the main actor, its result settled on the main actor before the runner lets the next conflicting job start. This subchapter covers why a struct and not a closure, the protocol and its ordering guarantee, why a job carries only its intent and reaches everything else itself, a complete job, the three things a job can do with its result, where a failure is mapped and recorded, and the one deadlock to never write.
 
 ## Why a struct and not a closure
 
@@ -99,13 +99,14 @@ Why the job is not handed its dependencies — a "work context" with the client 
 - <strong>The actor boundary doesn't need them.</strong> `perform` is `nonisolated`; `finalize` is `@MainActor`. Anything `perform` touches on the main actor needs an explicit `await`, which is exactly what a reviewer looks for. A job's intent is a `Sendable` value, so the compiler still enforces what crosses.
 - <strong>Equality stays meaningful.</strong> With only intent stored, a job is trivially constructible in tests and comparable by value — which is what lets a job be its own coalescing key in <a href="/guide/05-8-execution-strategies">Chapter 5.8</a>. Every `PullNotesJob(notebookID:)` for one notebook equals every other.
 
-Five rules follow:
+Six rules follow:
 
 - <strong>Store intent, not dependencies.</strong> A `let client`, `let store` or `let activities` on a job is a dependency in disguise, and it breaks equality. Store the key the dependency is found by.
 - <strong>Read the baseline in `perform`.</strong> Read the current record when the job runs, not when it was submitted, so an edit queued behind another edit sees the earlier one's result, and a delayed edit cannot recreate a deleted note.
 - <strong>Name every hop where it happens.</strong> Each step of `perform` names what it talks to — `SyncClient(config: .shared)`, `NoteStorage.shared` — on the line that uses it. No helper that decides for the caller where a step runs (`performInBackground { … }`), and no helper whose whole content is one call for one call site. A resolve helper that takes what the caller names as a parameter is fine; <a href="/guide/05-1-the-model">Chapter 5.1</a> lists the few statics a model type carries.
 - <strong>The job saves what it changed.</strong> A step that writes saves where it named, once, around the model methods it composes. The model methods change records and return what changed; they never save, because they didn't choose where they run — <a href="/guide/05-10-core-data-models">Chapter 5.10</a> shows the rule with Core Data contexts.
 - <strong>No closures in the intent.</strong> A per-execution callback — "call me when the draft is saved", "send progress to this sheet" — is a smell. Progress goes to an activity through the job's run events (<a href="/guide/05-6-progress-and-activities">Chapter 5.6</a>); results go through `finalize` or the return value.
+- <strong>Map a library's errors in `perform`.</strong> When `perform` is the first model-layer code that calls a library — `SyncClient`, the export process — it maps the library's errors into the domain's error type there, once, and lets `CancellationError` through unchanged. When it calls something that already throws the domain's error, it lets that through. <a href="/guide/05-11-errors">Chapter 5.11</a> has the type and the mapping.
 
 ## A complete job
 
@@ -160,9 +161,26 @@ The third pattern carries its own rule: `finalize` calls a <strong>dedicated `@M
 
 Some operations also need intermediate persistence in `perform` — writing a suggestion to disk before `finalize` appends it to memory, saving a user's prompt before generating the answer. Publish a committed write even if the rest of the job later fails or is cancelled: `finalize` must never announce success for a failure, and once a write has committed it announces that write even if cancellation arrived meanwhile. Cancellation does not undo earlier saves; <a href="/guide/05-9-cancellation">Chapter 5.9</a> covers what a cancelled job may leave behind.
 
-## Recording a failure
+## Mapping and recording a failure
 
-`finalize` receives failures too, and it is where a failure's consequences are recorded: the account marked signed out after the server rejected the session, a suggestion marked failed after the assistant gave up. `perform` throws the original error. It does not catch it to record something and rethrow it wrapped in a job-specific error type — `finalize` does the recording on the main actor and announces when that changed something, and the caller sees the error `perform` threw:
+A failure is mapped once, in `perform`, and recorded once, in `finalize`. `perform` is the first notebook code that calls `SyncClient`, so it turns the client's errors into `SyncError` — the sync domain's error type — and lets a cancellation through as it is:
+
+```swift
+// PullNotesJob's perform, mapping the client's errors
+nonisolated func perform() async throws -> [Note] {
+    do {
+        let notes = try await SyncClient(config: .shared).fetchNotes(in: notebookID)
+        try Task.checkCancellation()
+        return notes
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+        throw SyncError(error)            // the one mapping, shared by every sync job
+    }
+}
+```
+
+It does not catch an error to record something, and it does not rethrow it wrapped in a job-specific error type. `finalize` receives the failure too, and it is where the failure's consequences are recorded: the account marked signed out after the server rejected the session, a suggestion marked failed after the assistant gave up. It switches on the domain error's code, records on the main actor, and announces when that changed something; the caller sees the error `perform` threw:
 
 ```swift
 // PullNotesJob's finalize, with the failure that has a consequence
@@ -172,7 +190,7 @@ func finalize(_ result: Result<[Note], Error>) async throws {
     case .success(let notes):
         try await NoteStore.shared(for: notebookID).merge(notes)
         Notebook.notesDidChange(in: notebookID)
-    case .failure(SyncError.sessionExpired):
+    case .failure(let error as SyncError) where error.code == .unauthorized:
         if SyncStore.shared.markSessionExpired() {      // true when it changed something
             SyncStore.statusDidChange()
         }
@@ -182,7 +200,7 @@ func finalize(_ result: Result<[Note], Error>) async throws {
 }
 ```
 
-The error still reaches the caller: `execute` returns `result.get()` after `finalize` has run, so the Action that started the pull sees `SyncError.sessionExpired` and can offer to sign in again, while every other window learns that the sync status changed from the announcement.
+The error still reaches the caller: `execute` returns `result.get()` after `finalize` has run, so the action controller that started the pull receives the `SyncError` unchanged. Its sign-in step switches on `.unauthorized` and offers to sign in again, any other code shows the error's own texts, and every other window learns that the sync status changed from the announcement.
 
 <div class="rule">
 <span class="rule-label">The rule</span>
@@ -227,7 +245,8 @@ The struct's own code resumes on the main actor between `await`s; the awaited wo
 - A job storing a dependency — a client, a store, an activity — instead of the key it is found by.
 - A job storing a run or activity ID. The run ID comes from the runner, per run.
 - `perform` reaching main-actor state through `await MainActor.run` instead of returning the data for `finalize`.
-- `perform` catching an error to record its consequences and rethrowing it wrapped. Record it in `finalize` and let the original error through.
+- `perform` catching an error to record its consequences, or rethrowing it in a job-specific wrapper type. Map it once into the domain's error, let that through, and record the consequences in `finalize`.
+- A library's error reaching `finalize` or the manager unmapped, when `perform` is the first model-layer code that called the library.
 - A hop helper that decides for the caller where a step runs, or that wraps one call for one call site.
 - A job reporting its own "started" progress event, or settling its activity in `finalize`. The runner delivers the start and the end to `handle`.
 - A closure passed to the job so one caller can receive progress — use an activity.

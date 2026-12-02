@@ -38,7 +38,7 @@ public final class PersistentStack: Sendable {
     let container: NSPersistentContainer
     let backgroundContext: NSManagedObjectContext
 
-    /// Call once at launch, from PersistenceInitializer. A `nil` URL opens an in-memory store — what TestCase does.
+    /// Call once at launch, from PersistenceInitializer. A `nil` URL opens an in-memory store — what the tests' `.inMemoryStore` trait does.
     public static func configure(storeURL: URL?) throws {
         let container = try NSPersistentContainer.loadNotebookStore(at: storeURL)
         let backgroundContext = container.newBackgroundContext()
@@ -177,7 +177,7 @@ extension Notebook {
     ) async throws -> T {
         try await context.perform {
             guard let notebook = try context.existingObject(with: id.objectID) as? Notebook else {
-                throw NotebookError.notFound
+                throw NotebookError(.notFound)
             }
             return try body(notebook)
         }
@@ -202,7 +202,14 @@ struct RefreshNotebookJob: NoteJob, Hashable {
             return false                                       // never synced: nothing to refresh
         }
         try Task.checkCancellation()
-        let details = try await SyncClient(config: .shared).notebookDetails(remoteID)
+        let details: NotebookDetails
+        do {
+            details = try await SyncClient(config: .shared).notebookDetails(remoteID)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw SyncError(error)                             // mapped once, here — Chapter 5.11
+        }
         try Task.checkCancellation()
         return try await Notebook.withNotebook(notebookID, on: context) { notebook in
             try context.saving { notebook.updateDetails(from: details) }    // the unit of work, and its one save
@@ -216,8 +223,8 @@ struct RefreshNotebookJob: NoteJob, Hashable {
             Notebook.notebookDidChange(notebookID)
         case .success(false):
             break
-        case .failure(SyncError.unreachable):
-            if Notebook.saveOffline(ofNotebookWith: notebookID, after: SyncError.unreachable) {
+        case .failure(let error as SyncError) where error.code == .noConnection:
+            if Notebook.saveOffline(ofNotebookWith: notebookID, after: error) {
                 Notebook.notebookDidChange(notebookID)
             }
         case .failure:
@@ -227,7 +234,7 @@ struct RefreshNotebookJob: NoteJob, Hashable {
 }
 ```
 
-The store step changes the notebook and saves inside one `perform` block. That is the unit of work landing as one write, and it is also what keeps the shared background context clean: no change is left unsaved on it when the block ends, so no other job's save can carry it along. The save merges onto the main context by itself, so `finalize` has nothing to apply — the first pattern in Chapter 5.4's table, with the database doing the merge — and announces only when the store step reported a change. A failure is recorded on the main context through a model helper, and the caller still sees the error `perform` threw.
+The store step changes the notebook and saves inside one `perform` block. That is the unit of work landing as one write, and it is also what keeps the shared background context clean: no change is left unsaved on it when the block ends, so no other job's save can carry it along. The save merges onto the main context by itself, so `finalize` has nothing to apply — the first pattern in Chapter 5.4's table, with the database doing the merge — and announces only when the store step reported a change. `perform` maps the client's error into `SyncError` where it called the client; a failure is recorded on the main context through a model helper, switching on that error's code, and the caller still sees the error `perform` threw.
 
 Batch requests — `NSBatchInsertRequest`, `NSBatchUpdateRequest`, `NSBatchDeleteRequest` — are the one way around all of this, and they really are around it: they write to the store directly, skipping the entity's code, its validation and the contexts. A batch update can only set the same value on every matched object, and a batch insert cannot set relationships. Reach for them only for bulk work too large for the context, ask them for the affected object IDs, and merge those into both contexts yourself with `mergeChanges(fromRemoteContextSave:into:)`, because the automatic merge never sees them.
 
@@ -379,34 +386,34 @@ The queries are `NoteTemplate.all()` and `NoteTemplate.template(id:)` over the m
 
 ## Testing on the in-memory stack
 
-`TestCase` from <a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a> calls `PersistentStack.configure(storeURL: nil)`, so every test gets a fresh in-memory store with both contexts merging as in production. After a job's `await` returns, its background save has already landed on the main context, and the test asserts through the query with no refresh.
+The `.inMemoryStore` trait from <a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>, in its Core Data form, calls `PersistentStack.configure(storeURL: nil)`, so every test in a suite that names it gets a fresh in-memory store with both contexts merging as in production. Suites that touch the main context are `@MainActor`. After a job's `await` returns, its background save has already landed on the main context, and the test asserts through the query with no refresh.
 
 A save-free mutating method is tested on the object, on the main context, asserting on the object and what the method returned rather than on a save — including the half of the rule that is easy to break silently:
 
 ```swift
-@MainActor
-final class NotebookSyncTests: TestCase {
-    func testUpdateDetails_SameValues() throws {
-        let notebook = try Notebook.make(title: "Journal", ownerName: "Sam")    // saved, so it starts clean
+@MainActor @Suite("Notebook.updateDetails", .inMemoryStore)
+struct NotebookUpdateDetailsTests {
+    @Test func testUpdateDetails_SameValues() throws {
+        let notebook = try Notebook._notebook(title: "Journal", ownerName: "Sam")    // saved, so it starts clean
 
         let changed = notebook.updateDetails(from: NotebookDetails(title: "Journal", ownerName: "Sam"))
 
-        XCTAssertFalse(changed)
-        XCTAssertFalse(notebook.hasChanges)
+        #expect(!changed)
+        #expect(!notebook.hasChanges)
     }
 
-    func testUpdateDetails_NewTitle() throws {
-        let notebook = try Notebook.make(title: "Journal")
+    @Test func testUpdateDetails_NewTitle() throws {
+        let notebook = try Notebook._notebook(title: "Journal")
 
         let changed = notebook.updateDetails(from: NotebookDetails(title: "Diary", ownerName: notebook.ownerName))
 
-        XCTAssertTrue(changed)
-        XCTAssertEqual(notebook.title, "Diary")
+        #expect(changed)
+        #expect(notebook.title == "Diary")
     }
 }
 ```
 
-The decisions a job against the server makes — the check, the store step, what `finalize` records after a failure through `saveOffline(ofNotebookWith:after:)` — take plain data and are tested on the model the same way, so nothing has to mock the server to reach `perform`. A store step that reconciles stored data with a fetched list is tested from the stored state it changes, created directly by the test rather than by running the store step once. Cascades, both sides of a relationship and validation errors are tested through the model's API against the same stack; <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> shows those.
+The decisions a job against the server makes — the check, the store step, what `finalize` records after a failure through `saveOffline(ofNotebookWith:after:)` — take plain data and are tested on the model the same way, so nothing has to mock the server to reach `perform`. The mapping from the client's errors into `SyncError` is tested on the error type, without running the job (<a href="/guide/05-11-errors">Chapter 5.11</a>). A store step that reconciles stored data with a fetched list is tested from the stored state it changes, created directly by the test rather than by running the store step once. Cascades, both sides of a relationship and validation errors are tested through the model's API against the same stack; <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> shows those.
 
 <div class="rule">
 <span class="rule-label">The rules</span>
@@ -421,5 +428,5 @@ The decisions a job against the server makes — the check, the store step, what
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-That completes the Model layer. What actually calls into a manager — and how a write earns the overhead of a full Action — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, next. The view state controller that turns a query's entities into what a view reads is <a href="/guide/07-2-view-state">Chapter 7.2</a>.
+The last subchapter of the Model layer is about what goes wrong: <a href="/guide/05-11-errors">Chapter 5.11, Errors</a>. What actually calls into a manager — and how a write earns the overhead of a full Action — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, after it. The view state controller that turns a query's entities into what a view reads is <a href="/guide/07-2-view-state">Chapter 7.2</a>.
 </div>
