@@ -1,46 +1,47 @@
 ---
 title: "Inside a Test Class"
-description: "Every test builds its own state and is read in one place. This subchapter covers what that rules out — shared setUp, instance fields, helper-laden base classes — what a private helper may hide, assertions as free functions, naming, grouping tests by what they prove, and the rule that answers every double-testing question: test at the layer where the bug lives, pin once at each boundary it must cross."
+description: "Every test builds its own state and is read in one place. This subchapter covers what that rules out — shared setUp, instance fields, base classes — where shared wiring goes instead, what a private helper may hide, assertions as free functions, naming, grouping tests by what they prove, and the rule that answers every double-testing question: test at the layer where the bug lives, pin once at each boundary it must cross."
 order: 9
 subOrder: 5
 ---
 
-Every test builds its own state and is read in one place. This subchapter covers what that rules out — shared `setUp`, instance fields, helper-laden base classes — what a private helper may hide, assertions as free functions, naming, grouping tests by what they prove, and the rule that answers every double-testing question: test at the layer where the bug lives, pin once at each boundary it must cross.
+Every test builds its own state and is read in one place. This subchapter covers what that rules out — shared `setUp`, instance fields, base classes — where shared wiring goes instead, what a private helper may hide, assertions as free functions, naming, grouping tests by what they prove, and the rule that answers every double-testing question: test at the layer where the bug lives, pin once at each boundary it must cross.
 
 ## State is built in the test
 
-No `setUp()` building test data, no `var notebook: Notebook!`. Each test builds what it needs at the top, in the order it needs it, using a factory or the builder inline.
+No `setUp()` or suite `init()` building test data, no `var notebook: Notebook!`. Each test builds what it needs at the top, in the order it needs it, using a factory or the builder inline.
 
 ```swift
-// Avoid — read in two places, and the ivar goes `!` the moment one test wants a different notebook
-final class MoveNoteTests: TestCase {
-    var notebook: Notebook!
-    var note: Note!
+// Avoid — read in two places, and the stored properties grow optionals the moment one test wants a different notebook
+@MainActor @Suite("MoveNoteAction", .inMemoryStore)
+struct MoveNoteTests {
+    let notebook: Notebook
+    let note: Note
 
-    override func setUp() async throws {
-        notebook = try Notebook.makeThreeNotes()
+    init() throws {
+        notebook = try Notebook._threeNotes()
         note = Note.all(in: notebook)[0]
     }
 }
 
 // Prefer — the test says what it starts from
-final class MoveNoteTests: TestCase {
-    func testMove_LeavesSourceNotebook() async throws {
-        let source = try Notebook.makeThreeNotes()
-        let destination = try Notebook.make { n in n.setTitle("Archive") }
-        let note = try XCTUnwrap(Note.all(in: source).first)
+@MainActor @Suite("MoveNoteAction", .inMemoryStore)
+struct MoveNoteTests {
+    @Test func testMove_LeavesSourceNotebook() async throws {
+        let source = try Notebook._threeNotes()
+        let destination = try Notebook._create { n in n.setTitle("Archive") }
+        let note = try #require(Note.all(in: source).first)
 
         let action = MoveNoteAction(noteID: note.id, from: source, to: destination)
-        action.perform()
-        await action.waitUntilFinished()
+        await ActionManager.shared.dispatch(action).value
 
-        XCTAssertNil(Note.note(id: note.id, in: source))
-        XCTAssertNotNil(Note.note(id: note.id, in: destination))
+        #expect(Note.note(id: note.id, in: source) == nil)
+        #expect(Note.note(id: note.id, in: destination) != nil)
     }
 }
 ```
 
-A test with `setUp` is read in two places, and when tests diverge the `setUp` grows conditionals or the ivars go optional. A self-contained test can be moved, copied and changed without checking its siblings.
+A test with `setUp` is read in two places, and when tests diverge the `setUp` grows conditionals or the stored state goes optional. A Swift Testing suite's `init()` runs before every test exactly like `setUp`, so the same rule holds for it. A self-contained test can be moved, copied and changed without checking its siblings.
 
 The starting state is created directly, never produced by running the code under test once first. A test of an update creates the stored item it expects the update to change or remove, then runs the update once. A first run as setup hides the starting state behind the code being tested, runs that code twice, and fails for the wrong reason when the first run breaks.
 
@@ -60,37 +61,61 @@ Accepted exceptions:
 
 ## Assertions
 
-- Custom assertions are <strong>free functions</strong> with `file: StaticString = #filePath, line: UInt = #line` (XCTest) or `sourceLocation: SourceLocation = #_sourceLocation` (Swift Testing), never methods on a base class. That's what makes a failure point at the test's line, not the helper's.
+- Custom assertions are <strong>free functions</strong> with `sourceLocation: SourceLocation = #_sourceLocation` (Swift Testing) or `file: StaticString = #filePath, line: UInt = #line` (XCTest), never methods on a base class. That's what makes a failure point at the test's line, not the helper's.
 - One test class needs it: `fileprivate` in that file. Needed by a second file: `Support/Assertions.swift`.
-- An assertion helper earns its place by removing real noise — canonical JSON comparison, async throws, reading a store's state. Don't wrap `XCTAssertEqual(request.httpMethod, "GET")`.
+- An assertion helper earns its place by removing real noise — canonical JSON comparison, reading a store's state. Don't wrap `#expect(request.httpMethod == "GET")`.
 - Several assertions in one test are fine when they inspect one result from several angles. Check the whole result object in one test rather than one property per test.
 
 ```swift
 /// Compares two notes field by field so a failure names the field, not "not equal".
-func XCTAssertNotesEqual(_ lhs: Note, _ rhs: Note, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssertEqual(lhs.title, rhs.title, "title", file: file, line: line)
-    XCTAssertEqual(lhs.body, rhs.body, "body", file: file, line: line)
-    XCTAssertEqual(lhs.tags, rhs.tags, "tags", file: file, line: line)
-    XCTAssertEqual(lhs.syncState, rhs.syncState, "syncState", file: file, line: line)
+func expectNotesEqual(_ lhs: Note, _ rhs: Note, sourceLocation: SourceLocation = #_sourceLocation) {
+    #expect(lhs.title == rhs.title, "title", sourceLocation: sourceLocation)
+    #expect(lhs.body == rhs.body, "body", sourceLocation: sourceLocation)
+    #expect(lhs.tags == rhs.tags, "tags", sourceLocation: sourceLocation)
+    #expect(lhs.syncState == rhs.syncState, "syncState", sourceLocation: sourceLocation)
 }
 ```
 
-## Test base classes: avoid, with one allowed use
+## Shared wiring is a trait, not a base class
 
 Avoid test base classes. They spread setup across levels, hide what a test depends on, and turn into a dumping ground for helpers that then can't be understood without the hierarchy.
 
-A family of tests can still warrant one, when every member needs the same <strong>wiring</strong> that can't live in a helper call. In the notebook app that's `TestCase`: it gives each test its own in-memory database with automatic merging from background contexts, an isolated `UserDefaults` suite, and a fresh temporary documents directory, and tears all three down afterwards. That's the accepted shape — and the whole of it.
+Some <strong>wiring</strong> a family of tests needs can't live in a helper call: it has to be in place before the test starts and gone after it, even when the test throws. In the notebook app that's four pieces: `.inMemoryStore`, an in-memory database with automatic merging from background contexts; `.isolatedDefaults`, a fresh `UserDefaults` suite for the settings wrappers to read; `.temporaryDocumentsDirectory`, a fresh documents directory; and `.stubbedNetwork`, the HTTP stub on the sync configuration's session. Each is a Swift Testing <strong>trait</strong>, kept in `Support/`, that a suite or a single test applies:
 
 ```swift
-@MainActor
-final class NoteManagerTests: TestCase {
-    func testPull_MergesRemoteNotes() async throws {
-        // Database, defaults and documents directory are ready; async tests start on the main actor.
+@MainActor @Suite("NoteManager.pull", .inMemoryStore, .stubbedNetwork)
+struct NoteManagerPullTests {
+    @Test func testPull_MergesRemoteNotes() async throws {
+        // A fresh database and the network stub are in place; nothing else is.
     }
 }
 ```
 
-A base class holds wiring only, never factories, helpers or assertions. Those stay free functions and `Support/` extensions so a test that doesn't need the wiring — a parser test, a validator test — can still use them without inheriting a database it never touches. Most model-layer tests are `@MainActor` because the model layer is always entered on the main actor (<a href="/guide/05-model-layer">Chapter 5</a>).
+The test names the wiring it depends on, and nothing it didn't ask for is set up: a parser test applies no trait at all and gets no database it never touches. Suites that need different wiring compose traits instead of sharing a hierarchy.
+
+A trait conforms to `TestTrait`, `SuiteTrait` and `TestScoping`, with `isRecursive` set to `true` so that applied to a suite it wraps every test in it. It sets up its shared instance before the test and restores the previous one after — also when the test throws:
+
+```swift
+/// Points `NotebookStore.shared` at a fresh in-memory database for the duration of each test.
+struct InMemoryStoreTrait: TestTrait, SuiteTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: () async throws -> Void) async throws {
+        let previous = NotebookStore.shared
+        NotebookStore.shared = try NotebookStore(inMemory: true)
+        defer { NotebookStore.shared = previous }
+        try await function()
+    }
+}
+
+extension Trait where Self == InMemoryStoreTrait {
+    static var inMemoryStore: Self { Self() }
+}
+```
+
+A trait holds wiring only, never factories, helpers or assertions. Those stay free functions and `Support/` extensions so any test can use them. Because traits swap process-wide shared instances, the target that uses them runs its tests serially — <a href="/guide/09-3-suite-layout-and-test-kinds">Chapter 9.3</a> has the setting. Where a suite has to stay on XCTest — a performance suite — the same wiring may sit in one base class, under the same rule: wiring only.
+
+Suites that touch the database are `@MainActor`, because the model layer is always entered on the main actor (<a href="/guide/05-model-layer">Chapter 5</a>).
 
 ## Naming
 
@@ -121,20 +146,21 @@ This answers every question about testing the same thing twice.
 - When correctness depends on checks running in an <strong>order</strong> a later change could flip, test both orders even though today only one is reachable; the test guards the reordering.
 - When the only way to reach a behavior is through a type's <strong>private helper</strong>, the helper is the layer the bug lives in, and it's missing a home. Give it one — a value type, a member on a model instance — and test it there. Never widen the helper's visibility for the test.
 
-Concretely: `SyncErrorMappingTests` covers every status code once — 401 to `.unauthorized`, 404 to `.notebookNotFound`, 409 to `.conflict`, and so on. Then one test in `NoteManagerTests` pins the boundary:
+Concretely: `SyncErrorMappingTests` covers every status code once — 401 to `.unauthorized`, 404 to `.notebookNotFound`, 409 to `.conflict`, and so on. It tests the mapping where it lives, on `SyncError` itself: it builds `SyncClientError` values in the test, hands each to the one initializer every sync job maps with, and checks the code it becomes — never running a job or a manager (<a href="/guide/05-11-errors">Chapter 5.11</a>). Then one test in `NoteManagerPullTests` pins the boundary:
 
 ```swift
 /// SyncErrorMappingTests covers what each status maps to. What this adds is that the
 /// mapped error survives the job and the runner and reaches the caller of `pull`.
-func testPull_Unauthorized_SurfacesSyncError() async throws {
-    let notebook = try Notebook.makeThreeNotes()
+@Test func testPull_Unauthorized_SurfacesSyncError() async throws {
+    let notebook = try Notebook._threeNotes()
     stub(.get, "/notebooks/\(notebook.id)/notes") { _ in .status(401) }
 
     let environment = NotebookEnvironment(notebook: notebook)
 
-    await XCTAssertAsyncThrowsError(try await environment.noteManager.pull()) { error in
-        XCTAssertEqual(error as? SyncError, .unauthorized)
+    let error = await #expect(throws: SyncError.self) {
+        try await environment.noteManager.pull()
     }
+    #expect(error?.code == .unauthorized)
 }
 ```
 
@@ -161,6 +187,7 @@ Flag a test or test file when any of these hold:
 - A fixture file used where the test asserts on specific values, or a set of fixture files differing in one field.
 - An infrastructure folder named `Fixtures`, a loose Swift file at the target root, or a `Resources/Fixtures` folder.
 - A test base class holding anything besides wiring.
+- A Swift Testing suite that gets its wiring from a base class instead of a trait.
 
 <div class="seealso">
 <strong>Ahead in this chapter</strong>

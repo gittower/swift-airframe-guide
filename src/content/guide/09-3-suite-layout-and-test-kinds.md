@@ -1,13 +1,24 @@
 ---
 title: "Suite Layout and Test Kinds"
-description: "A test target has a fixed shape: a mirror of the module under test, the infrastructure around it, and the special-run suites that don't run on every Cmd+U. This subchapter covers that layout, the precise meaning of fixture, factory and builder, and the four kinds of test — tests, live integration tests, performance tests and contract tests — with the test plans and environment gates that keep them out of the default run."
+description: "A test target has a fixed shape: a mirror of the module under test, the infrastructure around it, and the special-run suites that don't run on every Cmd+U. This subchapter covers the hosted target app code is tested in, that layout, the precise meaning of fixture, factory and builder, and the four kinds of test — tests, live integration tests, performance tests and contract tests — with the test plans and environment gates that keep them out of the default run."
 order: 9
 subOrder: 3
 ---
 
-A test target has a fixed shape: a mirror of the module under test, the infrastructure around it, and the special-run suites that don't run on every `Cmd+U`. This subchapter covers that layout, the precise meaning of fixture, factory and builder, and the four kinds of test — tests, live integration tests, performance tests and contract tests — with the test plans and environment gates that keep them out of the default run.
+A test target has a fixed shape: a mirror of the module under test, the infrastructure around it, and the special-run suites that don't run on every `Cmd+U`. This subchapter covers the hosted target app code is tested in, that layout, the precise meaning of fixture, factory and builder, and the four kinds of test — tests, live integration tests, performance tests and contract tests — with the test plans and environment gates that keep them out of the default run.
 
 The layout applies to every Swift test target you own: the app target in an Xcode project and the test targets in Swift packages alike. Every rule in it serves the one goal from <a href="/guide/09-testing">Chapter 9</a> — a test is read top to bottom, in one file, and finding the test for a source file is mechanical.
+
+## App code is tested in a hosted target
+
+Code that can live in a Swift package is tested in that package's own test target. What has to stay in the app is tested in a <strong>hosted unit-test target</strong>: Xcode builds the app, launches it, and loads the test bundle into it (`TEST_HOST` and `BUNDLE_LOADER`), and the tests reach the app's code with `@testable import NotebookApp`. No app source is compiled into the test target, so a new app file never needs a second target membership, and the test target can't drift from what the app builds.
+
+- <strong>The app starts inert while it hosts tests.</strong> When `XCTestConfigurationFilePath` is set in the environment, `main` starts the application without its main nib and app delegate, so no window opens, no store loads and no sync starts. A test sets up exactly what it needs, through the traits in <a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>.
+- <strong>Tests are Swift Testing suites.</strong> XCTest stays for performance tests and for tests that must survive an Objective-C exception, which crashes a Swift Testing run.
+- <strong>Link only what the app doesn't contain.</strong> The bundle loader resolves the app's own symbols, but the app binary holds only the package code the app references. A test-support package the app never calls is linked into the test target. A package the app uses is not: a second copy in the test bundle brings a second set of its shared instances, and a test would set up one copy while the app reads the other.
+- <strong>The host is the real app.</strong> It runs with the app's bundle identifier, so `UserDefaults.standard` and Application Support are the developer's own. Whatever a test writes goes through a trait that isolates it. A test that reads a default the code under test also touches reads it through the same settings object the code uses — `EditorSettings.shared.fontSize` (<a href="/guide/02-4-settings">Chapter 2.4</a>) — never from `UserDefaults.standard`, which the isolating trait leaves alone. Mixing the two stores gives a test that passes on its own and fails in the full suite, once another test's trait has pointed the settings at a different suite.
+
+<strong>The target runs serially.</strong> Traits that set up shared instances change process-wide state, and Swift Testing runs tests concurrently in one process. So a target whose tests use such traits turns parallel execution off — in its test plan for Xcode, with `swift test --no-parallel` for a package. Serial execution is what makes per-test setup of shared instances safe. Don't put `.serialized` on individual suites instead: a suite that forgets it still runs alongside the others.
 
 ## The shape
 
@@ -41,9 +52,9 @@ Keep SwiftPM's `Tests/<Target>Tests/` layer. Don't set `path: "Tests"` on the te
 <thead><tr><th>Folder</th><th>Holds</th><th>Does not hold</th></tr></thead>
 <tbody>
 <tr><td><code>&lt;Module&gt;/</code></td><td>Test files. The path mirrors the source file the test exercises. A source file with several operations may have one test class per operation, all in the mirrored folder (<code>NotebookCore/Notes/MoveNoteTests.swift</code> in the model package's test target, <code>DeleteNoteTests.swift</code>). Scenario helpers, builders, test doubles and assertions that only one test file uses live in that file, <code>fileprivate</code> at file scope.</td><td>Helpers used by more than one file. Value factories for model types and environment infrastructure, which live in <code>Factories/</code> and <code>Support/</code> from their first use.</td></tr>
-<tr><td><code>Factories/</code></td><td>Value factories for model types (<code>Note.make(...)</code>), from their first use; scenario factories (<code>Notebook.makeThreeNotes()</code>) once a second file needs them; payload builders producing the external shape (<code>SyncPayloads.note(...)</code>); the shared default values a factory reads (<code>NoteDefaults</code>).</td><td>Test doubles, loaders, assertions. Scenario factories only one test file uses — those stay private in that file.</td></tr>
+<tr><td><code>Factories/</code></td><td>Value factories for model types (<code>Note._note(...)</code>), from their first use; scenario factories (<code>Notebook._threeNotes()</code>) once a second file needs them; payload builders producing the external shape (<code>SyncPayloads.note(...)</code>); the shared default values a factory reads (<code>NoteDefaults</code>).</td><td>Test doubles, loaders, assertions. Scenario factories only one test file uses — those stay private in that file.</td></tr>
 <tr><td><code>Resources/</code></td><td>Files: captured import documents, recorded sync responses, whole notebook bundles. Grouped by what the data is (<code>Imports/</code>, <code>Themes/</code>, <code>LiveIntegrationTargets/</code>), never in a folder called <code>Fixtures</code>. Declared with <code>.copy</code> or <code>.process</code> in <code>Package.swift</code>.</td><td>Swift code.</td></tr>
-<tr><td><code>Support/</code></td><td>Infrastructure that sets up the environment tests run in, from its first use: temp-directory and temporary-storage helpers, isolated user defaults, process and output capture, resource loaders, Swift Testing tags, the environment gates described under <em>Gating a package that runs from <code>swift test</code></em>. Shared assertions with <code>file:line:</code> and shared test doubles (<code>StubURLProtocol</code>). <code>Support/LiveIntegration/</code> holds the harness of the live integration suites (credentials, probes, printers, the gate).</td><td>Anything that builds a value of the module under test — that is a factory. Test doubles, harnesses and assertions tailored to one test file; they stay <code>fileprivate</code> in that file (<a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>).</td></tr>
+<tr><td><code>Support/</code></td><td>Infrastructure that sets up the environment tests run in, from its first use: temp-directory and temporary-storage helpers, isolated user defaults, process and output capture, resource loaders, the Swift Testing traits that set up shared wiring (<a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>), Swift Testing tags, the environment gates described under <em>Gating a package that runs from <code>swift test</code></em>. Shared assertions with <code>file:line:</code> and shared test doubles (<code>StubURLProtocol</code>). <code>Support/LiveIntegration/</code> holds the harness of the live integration suites (credentials, probes, printers, the gate).</td><td>Anything that builds a value of the module under test — that is a factory. Test doubles, harnesses and assertions tailored to one test file; they stay <code>fileprivate</code> in that file (<a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>).</td></tr>
 <tr><td><code>LiveIntegration/</code>, <code>Performance/</code>, <code>Contracts/</code></td><td>See below.</td><td>Tests that belong in the mirror.</td></tr>
 </tbody>
 </table>
@@ -61,7 +72,7 @@ Three words, used precisely:
 
 - **Fixture:** a fixed, known state a test runs against, that the test <em>loads</em> rather than builds. In these suites that is a file in `Resources/`. The word appears in loader APIs (`Fixture.data(named:)`) and nowhere else. Fixtures are used sparingly — <a href="/guide/09-4-factories-builders-and-fixtures">Chapter 9.4</a> says when.
 - **Factory:** code that builds a value on demand, with defaults, so a test names only what it cares about. Lives in `Factories/`.
-- **Builder:** a factory's DSL for composing a scenario step by step — `Notebook.make { n in n.createNote(titled: "A") }`. Builders live in `Factories/` or come from a test-support package; a test uses them inline.
+- **Builder:** a factory's DSL for composing a scenario step by step — `Notebook._create { n in n.createNote(titled: "A") }`. Builders live in `Factories/` or come from a test-support package; a test uses them inline.
 
 `Fixtures/` as a folder name is retired. It tends to mean model factories, payload builders and data files in different places and matches none of them well.
 
@@ -96,7 +107,7 @@ final class SyncServiceLiveIntegrationTests: XCTestCase {
         guard let token = LiveIntegrationCredentials.syncToken else {
             throw XCTSkip("no sync token; run the credential sync script")
         }
-        let client = makeSyncClient(token: token)
+        let client = _makeSyncClient(token: token)
 
         let page = try await client.fetchNotes(in: LiveIntegrationCredentials.provisionedNotebookID)
 

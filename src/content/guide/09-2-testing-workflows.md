@@ -28,13 +28,13 @@ The test builds the exact state, in the test, with the builder from <a href="/gu
 
 ```swift
 /// Guards the merge rule: a remote rename never overwrites a pending local body edit.
-func testPull_RenamedRemotelyWhileEditedLocally_KeepsLocalBody() async throws {
-    let notebook = try Notebook.make { n in
+@Test func testPull_RenamedRemotelyWhileEditedLocally_KeepsLocalBody() async throws {
+    let notebook = try Notebook._create { n in
         n.createNote(titled: "Original", body: "draft")
         n.markSynced()
         n.editNote(titled: "Original", body: "draft, extended")
     }
-    let note = try XCTUnwrap(Note.all(in: notebook).first)
+    let note = try #require(Note.all(in: notebook).first)
     stub(.get, "/notebooks/\(notebook.id)/notes") { _ in
         .json(SyncPayloads.notes([
             SyncPayloads.note(id: note.id, title: "Renamed", body: "draft", updatedAt: .now)
@@ -43,9 +43,9 @@ func testPull_RenamedRemotelyWhileEditedLocally_KeepsLocalBody() async throws {
 
     try await NotebookEnvironment(notebook: notebook).noteManager.pull()
 
-    let merged = try XCTUnwrap(Note.note(id: note.id, in: notebook))
-    XCTAssertEqual(merged.title, "Renamed")
-    XCTAssertEqual(merged.body, "draft, extended")
+    let merged = try #require(Note.note(id: note.id, in: notebook))
+    #expect(merged.title == "Renamed")
+    #expect(merged.body == "draft, extended")
 }
 ```
 
@@ -56,8 +56,8 @@ If you <em>can't</em> write the test, ask why. Usually the answer is a missing p
 Once the test is red and the fix turns it green, look around: what related edge cases does this bug suggest? If a remote rename collides with a local edit, what about a remote delete? A rename on both sides? Sketch them as signatures first, then fill in the ones that reach a different branch of the merge:
 
 ```swift
-func testPull_DeletedRemotelyWhileEditedLocally_KeepsNoteAsUnsynced() async throws { }
-func testPull_RenamedOnBothSides_LocalTitleWins() async throws { }
+@Test func testPull_DeletedRemotelyWhileEditedLocally_KeepsNoteAsUnsynced() async throws { }
+@Test func testPull_RenamedOnBothSides_LocalTitleWins() async throws { }
 ```
 
 Finally, step back. What else touches the merge? Search the codebase, think through side effects, and do one manual run of the app to confirm. The app run is confirmation, not the development loop.
@@ -74,11 +74,11 @@ Plan before you test, then write the <em>test method signatures only</em>. Sketc
 </div>
 
 ```swift
-func testArchive_RemovesNotebookFromActiveList() async throws { }
-func testArchive_KeepsNotesInStore() async throws { }
-func testArchive_WithPendingSync_WaitsForSync() async throws { }
-func testArchive_LastActiveNotebook_Throws() async throws { }
-func testArchive_AlreadyArchived_Throws() async throws { }
+@Test func testArchive_RemovesNotebookFromActiveList() async throws { }
+@Test func testArchive_KeepsNotesInStore() async throws { }
+@Test func testArchive_WithPendingSync_WaitsForSync() async throws { }
+@Test func testArchive_LastActiveNotebook_Throws() async throws { }
+@Test func testArchive_AlreadyArchived_Throws() async throws { }
 ```
 
 The next question is where each test goes, and the layer table in <a href="/guide/09-1-which-tests-to-write">Chapter 9.1</a> answers it:
