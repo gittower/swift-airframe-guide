@@ -1,32 +1,35 @@
 {
   "domain": "tower-mac-dev",
   "note": "See CLAUDE.md > KB sync tracking. Snapshots are local-only (gitignored).",
-  "lastSync": "2026-11-17",
+  "lastSync": "2026-12-02",
   "documents": {
     "manager-architecture": {
-      "updated_at": "2026-10-30T07:52:31.258+00:00",
-      "sha256": "c51acf23b21cf86d5b1aec01f53fc0aab45a38267f2c427bc3744d096eda101d",
+      "updated_at": "2026-12-01T05:48:27.543+00:00",
+      "sha256": "f7f78bf847659ae5a305d61f7cd3312284ab3c8ea2368a25599a67262d348286",
       "chapters": [
         "05-model-layer",
         "05-2-the-environment",
         "05-3-the-manager",
-        "05-4-jobs"
+        "05-4-jobs",
+        "05-11-errors"
       ]
     },
     "async-cancellation-patterns": {
-      "updated_at": "2026-10-29T18:24:32.911+00:00",
-      "sha256": "bc5d8991c3b0e2916cb5d0fead466cb4813f3cd6c554bad24822a0461816e558",
+      "updated_at": "2026-11-26T14:48:43.359+00:00",
+      "sha256": "7d54e5559f1e21b874e7a90202df642f531d8ae627724fbbdf06deee64f990cf",
       "chapters": [
         "05-3-the-manager",
-        "05-9-cancellation"
+        "05-9-cancellation",
+        "06-2-action-controllers"
       ]
     },
     "object-wiring-shared-instances-and-configure": {
-      "updated_at": "2026-10-29T18:23:19.708+00:00",
-      "sha256": "63c225d4b7e332862e327e8bbc682c5567c7bfcbf2de9ebaf7c84da4c5b67ffb",
+      "updated_at": "2026-11-27T17:50:20.94+00:00",
+      "sha256": "7f41e75f5123094c6b27d9540e6e47715cd2f35bd24f4fc4818aa4fd7629f790",
       "chapters": [
         "02-5-object-wiring",
-        "05-2-the-environment"
+        "05-2-the-environment",
+        "02-2-startup"
       ]
     },
     "view-state-management-stateobserving-protocol": {
@@ -52,8 +55,8 @@
       "scope": "cookbook-candidate"
     },
     "view-state-management-observable-state-objects": {
-      "updated_at": "2026-11-17T11:02:43.192+00:00",
-      "sha256": "11365a534482020ba35023ec6efdd2b921227cf7a59455bd066ce9dca611bc35",
+      "updated_at": "2026-11-29T18:24:34.602+00:00",
+      "sha256": "0a41eba23c1a2df6a657b19ac8f0a9e51626cc398bf5288a3f176284329710f3",
       "chapters": [
         "07-1-views",
         "07-2-view-state",
@@ -61,8 +64,8 @@
       ]
     },
     "view-state-management-patterns-and-lifecycle": {
-      "updated_at": "2026-11-17T11:02:00.189+00:00",
-      "sha256": "b3d0ca7e5193ab88fe85afa5fc6a6aeecc6310da3e8198c34e324f5d68aa5a32",
+      "updated_at": "2026-11-29T18:23:42.338+00:00",
+      "sha256": "173590c1466527837bfc0d3d8a5ad921219f8457e516e83bf581bbe317f9732b",
       "chapters": [
         "07-1-views",
         "07-2-view-state",
@@ -83,29 +86,29 @@
       "scope": "out-of-scope"
     },
     "test-class-structure-and-grouping": {
-      "updated_at": "2026-10-24T06:43:05.717+00:00",
-      "sha256": "5ef12c1dc3aa3185897f11d7750211d1f565b4707b71734c3ad9c53cd6802c68",
+      "updated_at": "2026-11-29T09:22:30.035+00:00",
+      "sha256": "fdf0525395241e59d2ca63c2d58adda73ae4a730afed439b418f56afc4e97749",
       "chapters": [
         "09-5-inside-a-test-class"
       ]
     },
     "test-factories-builders-and-fixtures": {
-      "updated_at": "2026-10-24T06:42:16.239+00:00",
-      "sha256": "0deab1343343241cbf6f101a5c000326196b3e242beb888c59114a9eb6db2a87",
+      "updated_at": "2026-11-23T12:39:15.024+00:00",
+      "sha256": "b36455d94cc37ea739a44f0ca0d1de13ca4fedff4703c016de227f5beed0e1b8",
       "chapters": [
         "09-4-factories-builders-and-fixtures"
       ]
     },
     "test-suite-layout-and-test-kinds": {
-      "updated_at": "2026-10-24T06:42:47.603+00:00",
-      "sha256": "3a43393e2f046f9c633eea9aa3d01af214b63974f7de9e7afe37dadc9e144c32",
+      "updated_at": "2026-11-23T12:37:40.262+00:00",
+      "sha256": "6fdcfd27f51a37b3a2b64e91ee17edeb9c97bf53056fbdbcbe1d8dec79a8f9fd",
       "chapters": [
         "09-3-suite-layout-and-test-kinds"
       ]
     },
     "unit-testing-conventions": {
-      "updated_at": "2026-09-19T13:58:01.512+00:00",
-      "sha256": "3f872d970a87052b79d99add379209940ce92c527f3a2c5e2090ed6cd1ed0310",
+      "updated_at": "2026-11-29T18:28:11.986+00:00",
+      "sha256": "871dff373d2f1dc5f4b15bbb53f80bbb05be15611813687f5173b8e020f989a4",
       "chapters": [
         "09-1-which-tests-to-write",
         "09-5-inside-a-test-class",
@@ -114,14 +117,14 @@
       ]
     },
     "what-s-new-feature-architecture-and-content-guidelines": {
-      "updated_at": "2026-09-19T11:14:25.099+00:00",
-      "sha256": "afd0bdd881eaa77bfb0525ce32444580f258f13e1ce8d5f85edd8b57fc134cbf",
+      "updated_at": "2026-11-25T13:53:51.755+00:00",
+      "sha256": "1d447d4b42f6ac30898a5c89cc5f9abea7bac7aedc57fa3e1d04292683c9c01a",
       "chapters": [],
       "scope": "out-of-scope"
     },
     "swiftui-integration-strategy": {
-      "updated_at": "2026-11-17T11:03:31.175+00:00",
-      "sha256": "8985cedb99643fa27d600d12602188406986c554d5675daa4c12625490ebf583",
+      "updated_at": "2026-11-29T18:25:14.883+00:00",
+      "sha256": "77788995abd15c70ac2314578ada10ff81bb8188b645a9acbc680857bc779cf8",
       "chapters": [
         "01-getting-started",
         "07-1-views",
@@ -129,22 +132,25 @@
       ]
     },
     "swift-test-base-class-subclass-testcase-and-use-userdefaults-shared": {
-      "updated_at": "2026-07-01T15:12:42.5+00:00",
-      "sha256": "334b81faf8b410ca353b91e64ed54a9058850303cb322e76e727b9dd8614ebe2",
+      "updated_at": "2026-11-29T09:21:13.553+00:00",
+      "sha256": "a7e7808fd27ac815c66a478c40671f70b13b0f244edb47f3e2adaacaf3007418",
       "chapters": [
         "09-5-inside-a-test-class"
       ]
     },
     "actions-and-activities": {
-      "updated_at": "2026-10-12T12:33:43.348+00:00",
-      "sha256": "70f6752c03e59cda61a7070cc343d9fae38027dcc5fc4349d2b44a8a158d2172",
+      "updated_at": "2026-12-01T05:47:27.947+00:00",
+      "sha256": "ac6af7229c1bbc4a682badad7f886c5b973da65e5b0151f089539aa2680d54ff",
       "chapters": [
-        "06-1-actions"
+        "06-1-actions",
+        "06-2-action-controllers",
+        "06-actions-and-controllers",
+        "07-2-view-state"
       ]
     },
     "manager-function-vs-action": {
-      "updated_at": "2026-09-19T11:14:28.111+00:00",
-      "sha256": "b76daa4313cfcf6fff79e56eb9315e4fe0f0568a4a9ce253c4c8d61b21e164ad",
+      "updated_at": "2026-11-26T14:15:08.707+00:00",
+      "sha256": "18abc92cb97b664387cc00b18d178bfaaeca0037a387cb9093597b470e95ac6e",
       "chapters": [
         "06-1-actions"
       ]
@@ -156,8 +162,8 @@
       "scope": "out-of-scope"
     },
     "data-flow-patterns": {
-      "updated_at": "2026-09-26T14:15:00.599+00:00",
-      "sha256": "02af73f837484dfec430b7e2861d1b37e64d0d704ce95f5ae22c3b4bc15c5f23",
+      "updated_at": "2026-11-29T18:27:30.312+00:00",
+      "sha256": "7c2c0021f87191230f5790a2f2a5c4a15e2788909d3b1f73cd62d6620cd86663",
       "chapters": [
         "05-model-layer",
         "06-actions-and-controllers",
@@ -190,12 +196,13 @@
       ]
     },
     "background-task-structs": {
-      "updated_at": "2026-10-31T13:41:29.077+00:00",
-      "sha256": "3af67ee137ed5b4efbda7ffa3813db2e58ef83cc0016d1d3cef72959f29406ce",
+      "updated_at": "2026-11-30T21:58:54.189+00:00",
+      "sha256": "c707628b7ea8e4bf33da0ee5570a7b77900aff38e7a7405f3492868c95b1bf6a",
       "chapters": [
         "05-4-jobs",
         "05-6-progress-and-activities",
-        "05-10-core-data-models"
+        "05-10-core-data-models",
+        "05-11-errors"
       ]
     },
     "swiftlint-pre-commit-hook": {
@@ -205,24 +212,25 @@
       "scope": "out-of-scope"
     },
     "model-state-cases-for-change-notification": {
-      "updated_at": "2026-11-01T12:13:18.201+00:00",
-      "sha256": "b6cd20db5c6f08c9c0c338d3acfc36df32d4a37f624e3341634f0df97779fac3",
+      "updated_at": "2026-11-29T18:25:52.307+00:00",
+      "sha256": "59b3de1ee1c45686bad66075eb816e168dfa7be1dc62c2a563a864288b18f1c8",
       "chapters": [
         "05-1-the-model"
       ]
     },
     "architecture-overview": {
-      "updated_at": "2026-10-28T10:48:54.331+00:00",
-      "sha256": "ae6dbcb5a0909f2d51ae3d006c59270f6dfdd87aee0f413ae2abf5b70c933894",
+      "updated_at": "2026-11-29T18:29:15.461+00:00",
+      "sha256": "ee9f8f8394a7353f926c0528f46f130269ae908bb5ea41458fae9a37c51d519f",
       "chapters": [
         "01-getting-started",
         "03-the-controller-layer",
-        "01-1-project-layout"
+        "01-1-project-layout",
+        "10-the-airframe-package"
       ]
     },
     "background-controllers": {
-      "updated_at": "2026-10-30T07:54:04.445+00:00",
-      "sha256": "c18d314bfc2aa74c72bbb3de51b51387034e98bff7fbd6df3d93100abca4be66",
+      "updated_at": "2026-11-26T16:24:05.915+00:00",
+      "sha256": "5bb6ba814d8db56464da07c4b22d7942b46251ab3817bb2b61317f62a28be90f",
       "chapters": [
         "04-background-controllers",
         "03-the-controller-layer",
@@ -284,8 +292,8 @@
       ]
     },
     "managing-menus": {
-      "updated_at": "2026-09-19T11:14:44.938+00:00",
-      "sha256": "c3c4a338042efa05352fcfab767af1f657e42f525e7260b918f2ef09639811ad",
+      "updated_at": "2026-11-23T12:28:43.811+00:00",
+      "sha256": "fe2b0bb1c223b76b5ad791ea737588e6b1247f908b5b0220f81aebcf4c6cd74b",
       "chapters": [
         "07-5-menus"
       ]
@@ -297,15 +305,15 @@
       "scope": "out-of-scope"
     },
     "programmatic-views-view-controller-scoping": {
-      "updated_at": "2026-09-19T11:14:49.887+00:00",
-      "sha256": "aec3a8287535cd2e8b610bdb34deb0c3fbe9f3433a8f50b26ef89cdf6b3ea74d",
+      "updated_at": "2026-11-29T18:23:51.111+00:00",
+      "sha256": "7880334c0bb208a84808d074a7c914e9cad84b0c4584ca8fcdd6bc1a23a662ec",
       "chapters": [
         "07-3-view-controllers"
       ]
     },
     "programmatic-views-view-controller-assembly": {
-      "updated_at": "2026-09-19T11:14:51.595+00:00",
-      "sha256": "683765371045b73bbc37a4cf3fe783c727e1f99d84d5b680f174100b259ab89d",
+      "updated_at": "2026-11-17T11:14:35.875+00:00",
+      "sha256": "7e6f1f453682500bcfb23b0cbb0814e67b5c7341dfbff3adf49f2dc561e27ac0",
       "chapters": [
         "07-3-view-controllers"
       ]
@@ -347,8 +355,8 @@
       ]
     },
     "view-styling-guideline-replacing-viewstyles-with-local-definitions": {
-      "updated_at": "2026-09-19T11:15:04.155+00:00",
-      "sha256": "5ba978c0946ab8239f4f6595c2e0c94939788628ae0c114e22657ce2ed6b2eba",
+      "updated_at": "2026-12-02T14:01:56.908+00:00",
+      "sha256": "c3f8a1304a0cbdb08bc00dbb115b1272033a1f0c71b04b94b58c7dbb9a838b59",
       "chapters": [],
       "scope": "cookbook-candidate"
     },
@@ -382,15 +390,15 @@
       ]
     },
     "swiftui-naming-conventions-screen-page-view": {
-      "updated_at": "2026-09-19T11:15:15.243+00:00",
-      "sha256": "e163a56f4aa1b08c72da771ee28d0a7196338e34ee31851694ca454b94e866b4",
+      "updated_at": "2026-11-17T11:14:42.053+00:00",
+      "sha256": "efc5749e3f6a7277d3a6cc3f3c128543b254043d48f7e34d6ab30fc1d7927e4c",
       "chapters": [
         "07-1-views"
       ]
     },
     "project-directory-structure": {
-      "updated_at": "2026-09-26T14:15:55.411+00:00",
-      "sha256": "d63d26b4de80ab36c55ec8beaa8bb8f363ea3cc9c0df9aa15cdec07dbe247e6d",
+      "updated_at": "2026-11-29T19:46:21.224+00:00",
+      "sha256": "475dc2ea99a35aff9b3a6f817c9a366206b4a080cec3b7c5b8cd51b0f036444a",
       "chapters": [
         "01-1-project-layout",
         "02-4-settings",
@@ -398,27 +406,27 @@
       ]
     },
     "user-preferences-window-toolbar-tabs-swiftui-panes-and-settings-controllers": {
-      "updated_at": "2026-10-12T11:54:09.653+00:00",
-      "sha256": "434b8ac8646f5a01c1d05491210d0f0964726b421c46a2ce60678ce2f6b80299",
+      "updated_at": "2026-11-29T18:15:08.144+00:00",
+      "sha256": "0cc460b1a9c2c6637f99c7a0f06ccccc4ff692e11b7ee85192d19c235df68042",
       "chapters": [
         "07-6-settings-window"
       ]
     },
     "auditable-components-and-layers-audit-skill-map": {
-      "updated_at": "2026-11-17T11:05:15.701+00:00",
-      "sha256": "91ad7a71a0d5f2c7a59affbb60ccd112b11d8a60bef3554539dc6b5bc5459b88",
+      "updated_at": "2026-11-29T18:22:25.429+00:00",
+      "sha256": "6b0bf7a621f7b0b81ddb645ddbbb629cd8a679114c13351c1a0b4e044fa6d33d",
       "chapters": [],
       "scope": "out-of-scope"
     },
     "partly-relative-date-display-relative-recent-absolute-beyond": {
-      "updated_at": "2026-09-22T10:49:10.71+00:00",
-      "sha256": "38005db980e329dec9eb4361716044e981f1ec77be75bda9b3a38429cd371905",
+      "updated_at": "2026-11-30T22:04:11.995+00:00",
+      "sha256": "5661ac74b8b80b7ae6b3fe09aedca1fee02a4e6c99385093cb03e681963c0dca",
       "chapters": [],
       "scope": "cookbook-candidate"
     },
     "creating-instances-initializers-make-factories-and-type-conversions": {
-      "updated_at": "2026-10-30T15:12:34.975+00:00",
-      "sha256": "3517a04c0fe35f3fddb5b4be78857623ac1a2c67d4e30014150317fdacc55658",
+      "updated_at": "2026-11-23T13:19:03.643+00:00",
+      "sha256": "cd48fa326ae7c770cea4927dd2a699ca60d68b31d7e2bc023d0d8a7f0eebbc8f",
       "chapters": [],
       "scope": "cookbook-candidate"
     },
@@ -445,8 +453,8 @@
       "scope": "out-of-scope"
     },
     "choosing-between-stateobserving-tracked-and-observable": {
-      "updated_at": "2026-11-17T11:00:32.643+00:00",
-      "sha256": "e1a81e50e94e5f3ccc59025640255ff89846352b6bfe6fd932ec6cd6eecfc6bc",
+      "updated_at": "2026-11-29T18:14:17.045+00:00",
+      "sha256": "c8db5861a02c0198f81fec318ea83de45ec3cf88f79e2924601c21dbcde99c8d",
       "chapters": [
         "07-4-state-observing"
       ]
@@ -461,15 +469,15 @@
       ]
     },
     "screen-example-several-concerns-on-one-screen": {
-      "updated_at": "2026-11-17T11:00:05.53+00:00",
-      "sha256": "eb4e011d71f4da79a54b9a54cd34d37413e07cdb79a1bb134cb0679a95b18aa8",
+      "updated_at": "2026-11-26T12:01:53.084+00:00",
+      "sha256": "1c9212d4b0606a44583fadd1d757243d31b699646692fff966dd10f3b21c97bf",
       "chapters": [
         "07-7-screen-examples"
       ]
     },
     "screen-example-long-running-operation": {
-      "updated_at": "2026-11-17T10:59:52.995+00:00",
-      "sha256": "8e5e4a87c8123012a9a44d7bac8d3cd406849ac3d5c2609692de9cd903b31c13",
+      "updated_at": "2026-11-26T12:01:41.928+00:00",
+      "sha256": "47dccf03bdb2cec742b8a0a984694eab77577b8e721ebe151ac7f228b4ec7967",
       "chapters": [
         "07-7-screen-examples",
         "09-6-testing-each-layer"
@@ -483,8 +491,8 @@
       ]
     },
     "screen-example-form-with-an-async-submit": {
-      "updated_at": "2026-11-17T10:59:36.691+00:00",
-      "sha256": "4594bf554209d101de000e2734366ec01847cbf4c30067551b72afc99f85d09e",
+      "updated_at": "2026-11-30T22:00:21.726+00:00",
+      "sha256": "e85902287a6721538bea5a47eb3efce267d4eec8f459d39c61994626594ff696",
       "chapters": [
         "07-7-screen-examples",
         "07-1-views"
@@ -498,20 +506,21 @@
       ]
     },
     "structuring-a-screen-view-controller-view-and-state": {
-      "updated_at": "2026-11-17T10:59:16.109+00:00",
-      "sha256": "58955f7a90281bec42a2cd48d6cbdd5fbb757f1dab8c8e87f50659dee4a6480b",
+      "updated_at": "2026-11-30T22:01:16.58+00:00",
+      "sha256": "12511fe47e85315b3fa7c81f592aec7bc1738042c7a8f2b1a931dede49eb5b0e",
       "chapters": [
         "07-the-view-layer",
         "07-2-view-state",
         "07-3-view-controllers",
         "03-the-controller-layer",
         "09-1-which-tests-to-write",
-        "09-6-testing-each-layer"
+        "09-6-testing-each-layer",
+        "07-7-screen-examples"
       ]
     },
     "model-layer-patterns-e-f-settings-and-app-state": {
-      "updated_at": "2026-11-01T12:11:19.587+00:00",
-      "sha256": "8020368e29ecef2c4a49919278b53f7bfa4c728af29483725a05bc473a7cd61f",
+      "updated_at": "2026-11-29T18:26:52.128+00:00",
+      "sha256": "8a4aaa9abbed0e6472e13d5610862e01250f533028462a25241d63d2e3e943eb",
       "chapters": [
         "02-4-settings",
         "05-7-model-shapes"
@@ -542,6 +551,39 @@
         "05-3-the-manager",
         "05-10-core-data-models"
       ]
+    },
+    "error-types-scope-and-structure": {
+      "chapters": [
+        "05-11-errors"
+      ],
+      "updated_at": "2026-12-01T09:46:07.426+00:00",
+      "sha256": "dd1cc5f87a0530b43a5549ed14a027e0de883a5f803ba818e7a9e264fa1415f4"
+    },
+    "errors-codes-user-facing-texts-and-details": {
+      "chapters": [
+        "05-11-errors",
+        "05-3-the-manager",
+        "05-4-jobs",
+        "06-2-action-controllers",
+        "07-7-screen-examples"
+      ],
+      "updated_at": "2026-12-01T05:46:00.541+00:00",
+      "sha256": "6b86cb00d51be642ae5fcdae57958a39c9f1ecb6595182d6630bed54e29f08fa"
+    },
+    "screen-example-reusable-component-with-its-own-controller": {
+      "chapters": [
+        "07-7-screen-examples",
+        "07-6-settings-window",
+        "07-1-views"
+      ],
+      "updated_at": "2026-11-29T18:13:00.355+00:00",
+      "sha256": "7ea8aba6171707d7d6e40629e501dd666972c2eced4313b93945745a8992e768"
+    },
+    "shared-date-formats-define-once-use-throughout-the-app": {
+      "chapters": [],
+      "scope": "cookbook-candidate",
+      "updated_at": "2026-12-01T05:32:15.026+00:00",
+      "sha256": "0809e446f3bdfac6e80f19bfd373ff261269c9ebecb1312942ecb05775c0b2c3"
     }
   },
   "otherDomains": {
