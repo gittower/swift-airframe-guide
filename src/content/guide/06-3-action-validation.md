@@ -11,7 +11,7 @@ An Action existing and an Action being allowed to run right now are different qu
 
 A <strong>Validator</strong> answers "can this Action run, given current state?" It's a plain Foundation type, split into two methods that answer two different questions:
 
-- `validateBefore()` — preconditions independent of any parameter. Is there more than one notebook left to delete from? Is nothing already syncing? An Action Controller calls this alone to decide whether a dialog can even open.
+- `validateBefore()` — preconditions independent of any parameter. Is there more than one notebook left to delete from? Is nothing already syncing? A sender validator calls this alone to decide whether the dialog behind a menu item can even open.
 - `validate()` — calls `validateBefore()`, then checks that the specific parameters this run needs are actually present.
 
 ```swift
@@ -63,16 +63,16 @@ End to end, a click on a menu item that reads `target: nil` travels: down the re
 
 ## Keeping validation logic out of the view
 
-Both validator types are Foundation-only, per the boundary from <a href="/guide/01-getting-started">Chapter 1</a> — they can be constructed and asked questions in a test with no window, no menu, no app instance. That's only true because of one discipline: a validator answers exactly one question and returns, it never renders anything, and it never reaches into a view to check what's currently selected — the caller (an Action Controller, or the sender validator's registered method) is responsible for handing it whatever it needs to decide.
+Both validator types are Foundation-only, per the boundary from <a href="/guide/01-getting-started">Chapter 1</a> — they can be constructed and asked questions in a test with no window, no menu, no app instance. That's only true because of one discipline: a validator answers exactly one question and returns, it never renders anything, and it never reaches into a view to check what's currently selected — the caller (the sender validator's registered method, or the per-action query a view controller offers a SwiftUI control) is responsible for handing it whatever it needs to decide.
 
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-If a validator needs a piece of data that isn't on the UI element that triggered it, the caller supplies it — usually from the current selection. The validator itself never asks a view for anything. This is what keeps `validate()` callable from a test, a background controller, or an Action's own precondition check, identically.
+If a validator needs a piece of data that isn't on the UI element that triggered it, the caller supplies it — usually from the current selection. The validator itself never asks a view for anything. This is what keeps `validate()` callable from a test, a menu item and a SwiftUI button, identically. The view controller that handles an action is a validator's only user in the app: Actions and Action Controllers don't know validators exist.
 
 </div>
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-How a menu item carries `notebookValue` — a typed, safe accessor over `representedObject` — is <a href="/guide/07-5-menus">Chapter 7.5</a>. Testing validators directly, without constructing an Action or a controller, is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
+How a menu item carries <code>notebookValue</code> — a typed, safe accessor over <code>representedObject</code> — is <a href="/guide/07-5-menus">Chapter 7.5</a>. Testing validators directly, without constructing an Action or a controller, is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
 </div>

@@ -155,7 +155,7 @@ Because all application state sits in one layer, every controller reuses the sam
 An Airframe app is built from four layers, stacked so that dependencies only ever point downward:
 
 - <strong>Presentation</strong> — views and view controllers. What the user sees and touches.
-- <strong>Controllers</strong> — the coordination layer. A <strong>View State Controller</strong> shapes model data into a view state model for display; an <strong>Action Controller</strong> turns a user gesture into a configured <strong>Action</strong>.
+- <strong>Controllers</strong> — the coordination layer. A <strong>View State Controller</strong> shapes model data into a view state model for display; an <strong>Action Controller</strong> is the entry point to a domain's operations, turning a user gesture into a configured <strong>Action</strong>. A handful of smaller roles sit beside them — a flow controller that runs one operation for a view, a component controller that keeps a reusable control in step with the value it edits, a background controller with no gesture behind it — and <a href="/guide/03-the-controller-layer">Chapter 3</a> maps every one, with the four rules that hold across them.
 - <strong>Actions</strong> — the operations that mutate state, plus the <strong>Validators</strong> that check whether they're allowed to run.
 - <strong>Model</strong> — the domain state itself, sitting on top of the packages and libraries that talk to disk, network, and other processes. The source of truth.
 
@@ -188,7 +188,9 @@ The conversion is an initializer on the target type, labelled with the source's 
 
 ## Two paths, one boundary
 
-Data only moves through the stack two ways: a <strong>read path</strong>, from Presentation down through a View State Controller to the Model, and a <strong>mutate path</strong>, from Presentation through an Action Controller into an Action and Validator, down to the Model. Both paths converge on the same layer and the Model closes the loop by notifying Presentation when something changes — nothing above it has to ask. One writer has no gesture behind it: a <strong>Background Controller</strong> — <a href="/guide/04-background-controllers">Chapter 4</a> — sits beside the Action Controller and calls into the Model on a timer or a system event, entering the same write funnel from the side.
+Data only moves through the stack two ways: a <strong>read path</strong>, from Presentation down through a View State Controller to the Model, and a <strong>mutate path</strong>, from Presentation through an Action Controller into an Action and Validator, down to the Model. Both paths converge on the same layer and the Model closes the loop by notifying Presentation when something changes — nothing above it has to ask. One writer has no gesture behind it: a <strong>Background Controller</strong> — <a href="/guide/04-background-controllers">Chapter 4</a> — sits beside the Action Controller and, on a timer or a system event, calls the Action Controller when the work is an operation and the Model directly when it isn't, entering the same write funnel from the side.
+
+Two smaller shapes fit the same picture. A view that runs a mutation itself and shows it while it runs — a form's submit with progress and cancel — stays on the mutate path: its view controller holds a <strong>flow controller</strong>, which awaits the Action Controller and keeps the state the view shows. A reusable control that edits one stored value, such as a picker for a setting, uses neither path: its <strong>component controller</strong> reads the value from its store and writes the user's choice straight back, a write small enough to need no Action.
 
 <figure class="diagram">
 <svg viewBox="0 0 760 480" role="img" aria-label="Diagram of the Airframe layering: Presentation reads through a View State Controller and mutates through an Action Controller and Action, both converging on the Model. Beside the Action Controller, above the Foundation/AppKit boundary, a Background Controller driven by timers and system events calls straight down into the Model with no gesture behind it. The Model delegates to Packages and Libraries below and notifies Presentation directly above. Brackets on the right map the boxes onto classic MVC: Presentation is the View layer; Action Controllers, Background Controllers, View State Controllers, Actions and Validators form the Controller layer; the Model box is the Model layer.">
@@ -253,7 +255,7 @@ Data only moves through the stack two ways: a <strong>read path</strong>, from P
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-Everything below the boundary line is Foundation-only: no AppKit, no UI framework, no app instance required to run its tests. Only <strong>Action Controllers</strong>, <strong>Background Controllers</strong>, and <strong>Presentation</strong> are allowed to import AppKit. If a type below the line needs something an AppKit type has, that's a sign the type belongs above the line — not a reason to import AppKit below it.
+Everything below the boundary line is Foundation-only: no AppKit, no UI framework, no app instance required to run its tests. Only <strong>Action Controllers</strong>, <strong>Background Controllers</strong>, flow and component controllers, and <strong>Presentation</strong> are allowed to import AppKit — and none of them is tested, which is why none of them may hold logic: every decision lives below the line, where a test can reach it. If a type below the line needs something an AppKit type has, that's a sign the type belongs above the line — not a reason to import AppKit below it.
 
 </div>
 
@@ -268,7 +270,7 @@ This is a deliberate trade against custom actors for state. An actor would make 
 Take a note-taking app as the running example for this guide. A user renames a notebook in the sidebar:
 
 1. The sidebar view controller reads its rows through a `NotebookListStateController` — the read path.
-1. The user commits an inline rename. An `Action Controller` validates the new name isn't empty, builds a `RenameNotebookAction`, and dispatches it — the mutate path begins.
+1. The user commits an inline rename. The sidebar hands the new name to the notebooks' Action Controller, which builds a `RenameNotebookAction` and dispatches it — the mutate path begins. A Validator has already checked the name isn't empty.
 1. The Action calls into the Model's write funnel, which updates the notebook's title and persists it.
 1. The Model broadcasts a change notification. It does not know or care that the sidebar exists.
 1. The sidebar view controller observes the notification and asks its state controller to reload — as does any other view observing notebooks, including one that doesn't exist yet.

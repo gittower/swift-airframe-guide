@@ -8,7 +8,7 @@ Not every write in this guide happens because a user asked for it. This chapter 
 
 ## What a background controller is
 
-A background controller is the first concrete instance of the controller paradigm introduced in <a href="/guide/03-the-controller-layer">Chapter 3</a>: it bridges app events and timers to Model-layer work, knowing when to act without doing the work itself.
+A background controller is the first concrete instance of the controller paradigm introduced in <a href="/guide/03-the-controller-layer">Chapter 3</a>: it bridges app events and timers to the work that should follow, knowing when to act without doing the work itself.
 
 Some work isn't triggered by a gesture at all — a periodic refresh, a reaction to the system waking from sleep, a value derived continuously from the Model. That's a background controller: a long-lived, app- or document-lifetime controller that never renders UI and is never invoked as part of a user gesture. It sits <em>above</em> the Foundation/AppKit boundary from <a href="/guide/01-getting-started">Chapter 1</a>, next to the Action Controller: the system events it reacts to — sleep and wake, activation — are AppKit's to post, and subscribing to them is the one AppKit dependency it is allowed. What it dispatches into is not.
 
@@ -28,6 +28,7 @@ Reach for one when work has no gesture behind it: refreshing data on an interval
 <thead><tr><th>Name</th><th>Driving signal</th><th>Does</th></tr></thead>
 <tbody>
 <tr><td class="pill">*Updater</td><td>Timer</td><td>Periodically refreshes data into local state.</td></tr>
+<tr><td class="pill">*Refresher</td><td>Timer</td><td>Periodically renews something that expires.</td></tr>
 <tr><td class="pill">*Watchdog</td><td>Timer</td><td>Checks for stalled or bad state and corrects it.</td></tr>
 <tr><td class="pill">*Pruner</td><td>Timer</td><td>Periodically removes what nothing needs any more.</td></tr>
 <tr><td class="pill">*Tracker</td><td>Event</td><td>Records observed events for later use.</td></tr>
@@ -91,12 +92,60 @@ The lifecycle rules the example encodes:
 - <strong>Subscribe and start timers in `startRunningInBackground()`, never in `init`.</strong> The instance may be created during app setup, but nothing may fire before phase 4 — creation and starting are separate on purpose.
 - <strong>A scheduled repeating `Timer` lives until it's invalidated.</strong> The run loop holds it strongly, so without an explicit `invalidate()` it keeps firing forever — and with the target/selector API it would additionally retain its target. The `weak self` in the block keeps the timer from pinning the controller; invalidation in stop <em>and</em> `deinit` keeps an orphaned timer from firing into nothing.
 - <strong>Cancellables empty in stop.</strong> Block-based `NotificationCenter` observers added without Combine additionally need their token held and `removeObserver` called — they don't clean themselves up.
+- <strong>A running round is cancelled in stop.</strong> The pruner's call returns at once, so it has none; a controller that awaits its call keeps that call's task, shown below.
 
 ## The work goes elsewhere
 
-Look at what `prune()` actually does: one call, nothing else. That is not an accident of the example — it is the rule. <strong>A background controller only forwards and coordinates; it never performs the task itself.</strong> It steers its signal — starts, pauses and invalidates the timer, subscribes and unsubscribes — and when the signal fires it makes one call into a named collaborator below the boundary: a model or manager function, an Action when the work is one the Action layer already owns, a Foundation-only helper that computes the state a projector publishes. The collaborator is tested where it lives, `removeFinished(olderThan:)` in the model package per <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>. The controller is not tested at all, per <a href="/guide/09-1-which-tests-to-write">Chapter 9.1</a>: there is no decision in it that can regress on its own, and a test of it would either restate the wiring or become an integration test of everything it touches.
+Look at what `prune()` actually does: one call, nothing else. That is not an accident of the example — it is the rule. <strong>A background controller only forwards and coordinates; it never performs the task itself.</strong> It steers its signal — starts, pauses and invalidates the timer, subscribes and unsubscribes — and when the signal fires it makes one call. The work behind that call is one of two things:
 
-Here is the same controller doing the task itself — the shape to avoid:
+- <strong>An operation</strong>, reached through its Action Controller's `async` function — the same one a view's flow controller awaits — so the operation runs with all its follow-up work whoever started it. The controller builds and dispatches no Action itself: an operation that changes the model goes through its Action Controller, whoever starts it, per <a href="/guide/03-the-controller-layer">Chapter 3</a>.
+- <strong>A model or manager function</strong>, when the work is not an operation: housekeeping, a reload, computing the state a projector publishes, recording an event. The function may enqueue a job — <a href="/guide/05-4-jobs">Chapter 5.4</a>.
+
+Which of the two is the test from <a href="/guide/06-1-actions">Chapter 6.1</a>, read as <strong>would this be an Action if a user had started it?</strong> Work that takes time, can fail in a way worth seeing, or that the user would want to see tracked or be able to cancel is an operation. Work the user never perceives is a model function; as an Action it would only fill the activity list with rows nobody asked for.
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>When the signal fires</th><th>The controller calls</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Sync every notebook, every half hour and when the network comes back</td><td>The Action Controller's function</td><td>A network operation that can fail, and its result shows on every notebook's sync badge</td></tr>
+<tr><td>Renew the sync account's sign-in token before it expires</td><td>The Action Controller's function</td><td>The same operation the user starts from the sync account window, with the same follow-up work</td></tr>
+<tr><td>Empty the trash of notes deleted a month ago, once a day</td><td>The Action Controller's function, awaited</td><td>It deletes many notes, and the controller needs to know when it ended to plan the next run</td></tr>
+<tr><td>Clear finished activity rows a day old, every half hour</td><td>A manager function</td><td>Housekeeping the user never perceives</td></tr>
+<tr><td>Recompute tag usage counts when notes change</td><td>A model function, whose result it publishes</td><td>Deriving state is reading, and it runs on every change</td></tr>
+<tr><td>Record a telemetry event</td><td>A tracker in the model layer</td><td>Nothing to fail, cancel or show, and it fires constantly</td></tr>
+</tbody>
+</table>
+</div>
+
+Either way, the work is tested where it lives — `removeFinished(olderThan:)` in the model package per <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>, the sync in its Action and manager. The controller is not tested at all, per <a href="/guide/09-1-which-tests-to-write">Chapter 9.1</a>: there is no decision in it that can regress on its own, and a test of it would either restate the wiring or become an integration test of everything it touches.
+
+A controller whose work is an operation looks the same as the pruner, with the Action Controller's function as its one call. <strong>A controller that awaits its call keeps the task of that round</strong> — the third rule in <a href="/guide/03-the-controller-layer">Chapter 3</a>, whoever runs work keeps its task. A signal that comes while a round runs is skipped, because the running round already does what the new one would, and stopping the controller cancels it:
+
+```swift
+// NotebookApp/BackgroundControllers/NotebookSyncUpdater.swift — the round's task, nothing more
+private var round: Task<Void, Never>?
+
+private func syncAll() {
+    guard round == nil else {
+        return
+    }
+    round = Task {
+        defer { round = nil }
+        try? await SyncActionController.shared.syncAllNotebooks()
+    }
+}
+
+func stopRunningInBackground() {
+    timer?.invalidate()
+    timer = nil
+    cancellables.removeAll()
+    round?.cancel()
+}
+```
+
+`syncAllNotebooks()` is an operation no gesture starts directly, so on the Action Controller it exists only as the `async` function — <a href="/guide/06-2-action-controllers">Chapter 6.2</a>. The `try?` is deliberate: the function presents nothing, and a background controller shows its failure not at all. The Action it ran is in the activity list with its error, and the next round tries again.
+
+Here is the pruner doing the task itself — the shape to avoid:
 
 ```swift
 // Avoid — finding and deleting the stale rows lives in the controller, where nothing can test it
@@ -131,7 +180,7 @@ Publishing the same state through two channels means consumers never know which 
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-A background controller may read from managers and trigger reloads on them, and it may update its own published state — delivered on the main thread, even if its work runs elsewhere. It must never render UI, never contain the work itself — when its signal fires it makes one call into a model or manager function or dispatches an Action, tested where it lives — never be invoked as part of a user gesture, and never be created per-window — that's a job for view state, not a background controller.
+A background controller may read from managers and trigger reloads on them, and it may update its own published state — delivered on the main thread, even if its work runs elsewhere. It must never render UI, never contain the work itself — when its signal fires it makes one call, to an Action Controller's `async` function when the work is an operation and to a model or manager function otherwise, tested where it lives — never build or dispatch an Action itself, never be invoked as part of a user gesture, and never be created per-window — that's a job for view state, not a background controller.
 
 </div>
 
