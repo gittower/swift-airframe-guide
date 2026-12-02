@@ -170,7 +170,7 @@ What holds it together:
 `Error` is not `Equatable`, so a value that holds one compares it by domain and code. Two failures with the same code show the same texts, so the view has nothing to redraw between them:
 
 ```swift
-// The activity of the sync account sheet's flow controller — Chapter 7.7 builds the sheet
+// The activity of the sync account sheet's flow controller — Chapter 7.6 builds the sheet
 enum Activity: Equatable {
     case connecting
     case failed(any Error)
@@ -342,5 +342,5 @@ The mapping is tested on the error type, from the client errors it maps, without
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-That completes the Model layer. What actually calls into a manager — and how a write earns the overhead of a full Action that passes these errors on — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, next. The sheet that holds a failure and shows it inline is <a href="/guide/07-7-screen-examples">Chapter 7.7</a>.
+That completes the Model layer. What actually calls into a manager — and how a write earns the overhead of a full Action that passes these errors on — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, next. The sheet that holds a failure and shows it inline is <a href="/guide/07-6-flow-controllers">Chapter 7.6</a>.
 </div>

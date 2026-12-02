@@ -45,10 +45,11 @@ Concrete validators for the same domain chain their preconditions through `super
 AppKit already validates `NSMenuItem` and `NSToolbarItem` automatically, via `NSUserInterfaceValidations` on responder-chain objects — Airframe just gives that mechanism something real to call. A second type, the <strong>Action Sender Validator</strong>, bridges the two: it registers a mapping from UI action selectors to validation methods, and the view controller asks each registered sender validator, in turn, whether it can handle a given menu item or toolbar item.
 
 ```swift
+// NotebookActions is the @objc protocol declaring the app's menu actions — Chapter 7.10
 final class NotebookActionSenderValidator: ActionSenderValidator {
     override func registerActions() {
-        register(#selector(deleteNotebook(_:)), validator: validateDelete)
-        register(#selector(syncNotebook(_:)), validator: validateSync)
+        register(#selector(NotebookActions.deleteNotebook(_:)), validator: validateDelete)
+        register(#selector(NotebookActions.syncNotebook(_:)), validator: validateSync)
     }
 
     private func validateDelete(_ item: NSMenuItem?) -> Bool {
@@ -74,5 +75,5 @@ If a validator needs a piece of data that isn't on the UI element that triggered
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-How a menu item carries <code>notebookValue</code> — a typed, safe accessor over <code>representedObject</code> — is <a href="/guide/07-5-menus">Chapter 7.5</a>. Testing validators directly, without constructing an Action or a controller, is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
+How a menu item carries <code>notebookValue</code> — a typed, safe accessor over <code>representedObject</code> — is <a href="/guide/07-10-menus">Chapter 7.10</a>. Testing validators directly, without constructing an Action or a controller, is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
 </div>

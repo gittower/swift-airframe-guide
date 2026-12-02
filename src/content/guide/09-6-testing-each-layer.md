@@ -123,7 +123,7 @@ A validator with two checks whose order matters — "is syncing" before "is the 
 
 ## View State Controllers
 
-The one testable controller kind. Load it, wait for it, and assert on the shaped output — how many items, in what order, grouped how, which ones filtered out. Never on the internal loading mechanics. The output is the view state model the controller writes, so the assertion reads `controller.state`. That model is a second seam: a test of how a view renders one particular state — loading, failed — constructs the model directly, the way a preview does in <a href="/guide/07-2-view-state">Chapter 7.2</a>, and never runs the controller.
+The one testable controller kind. Load it, wait for it, and assert on the shaped output — how many items, in what order, grouped how, which ones filtered out. Never on the internal loading mechanics. The output is the view state model the controller writes, so the assertion reads `controller.state`. That model is a second seam: a test of how a view renders one particular state — loading, failed — constructs the model directly, the way a preview does in <a href="/guide/07-5-view-state-controllers">Chapter 7.5</a>, and never runs the controller.
 
 ```swift
 @MainActor @Suite("NoteListStateController", .inMemoryStore)
@@ -147,7 +147,7 @@ struct NoteListStateControllerTests {
 
 ## Flow controllers and component controllers
 
-Neither gets a test of its own. A flow controller from <a href="/guide/07-2-view-state">Chapter 7.2</a> runs one user-started flow and keeps its task, but it decides nothing: every decision it relies on is a transition on the value it writes. The value is what's tested — a plain struct, no trait, no controller, no `await`. Cover the transitions a flow predictably gets wrong: a second start while one runs is refused, an answer that arrives after a cancel leaves no error and no result behind, and a cancellation is not a failure. `NotebookExport` from <a href="/guide/07-7-screen-examples">Chapter 7.7</a>:
+Neither gets a test of its own. A flow controller from <a href="/guide/07-6-flow-controllers">Chapter 7.6</a> runs one user-started flow and keeps its task, but it decides nothing: every decision it relies on is a transition on the value it writes. The value is what's tested — a plain struct, no trait, no controller, no `await`. Cover the transitions a flow predictably gets wrong: a second start while one runs is refused, an answer that arrives after a cancel leaves no error and no result behind, and a cancellation is not a failure. `NotebookExport` from <a href="/guide/07-12-screen-examples">Chapter 7.12</a>:
 
 ```swift
 @Suite("NotebookExport")
@@ -173,7 +173,7 @@ struct NotebookExportTests {
 }
 ```
 
-The same goes for what the user edits. A component controller — the one behind a reusable control that edits one stored value, from <a href="/guide/07-1-views">Chapter 7.1</a> — only subscribes, seeds and saves; the read-write model it fills is tested on its rules, the way a form object's rules — is it complete, what does it produce — are asserted on the object directly. If a flow controller, a component controller or a view controller turns out to hold a decision no test reaches, the fix is to move the decision into a value, not to test the controller.
+The same goes for what the user edits. A component controller — the one behind a reusable control that edits one stored value, from <a href="/guide/07-7-component-controllers">Chapter 7.7</a> — only subscribes, seeds and saves; the read-write model it fills is tested on its rules, the way a form object's rules — is it complete, what does it produce — are asserted on the object directly. If a flow controller, a component controller or a view controller turns out to hold a decision no test reaches, the fix is to move the decision into a value, not to test the controller.
 
 What none of these tests reach — how a view renders each state, and whether the wiring holds — is checked by previews and by running the flow by hand, <a href="/guide/09-1-which-tests-to-write">Chapter 9.1</a>.
 

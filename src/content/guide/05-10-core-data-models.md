@@ -139,7 +139,7 @@ extension Notebook {
 }
 ```
 
-A filter that would walk `all()` on a large set becomes a predicate on the fetch, as `notebooks(in:)` does — the query is still the caller-facing surface, and the fetch still reads current state. What a query returns is a managed object on the main context, and it goes no further than the view state controller that asked: the controller maps it into its own `@Observable` view state model (<a href="/guide/07-2-view-state">Chapter 7.2</a>), and the view never holds an entity. SwiftUI's `@FetchRequest` binds a view straight to entities, which is exactly that coupling, so this guide does not use it.
+A filter that would walk `all()` on a large set becomes a predicate on the fetch, as `notebooks(in:)` does — the query is still the caller-facing surface, and the fetch still reads current state. What a query returns is a managed object on the main context, and it goes no further than the view state controller that asked: the controller maps it into its own `@Observable` view state model (<a href="/guide/07-5-view-state-controllers">Chapter 7.5</a>), and the view never holds an entity. SwiftUI's `@FetchRequest` binds a view straight to entities, which is exactly that coupling, so this guide does not use it.
 
 Re-reading after an announcement rather than holding on to an entity matters more with Core Data than anywhere else. A notebook deleted by a job's save is merged onto the main context as deleted, and an old reference to it stays around without a context to belong to. Screens remember a `NotebookID` and ask the query again, which is the identifier-not-object rule <a href="/guide/08-navigation">Chapter 8</a> applies to navigation state.
 
@@ -428,5 +428,5 @@ The decisions a job against the server makes — the check, the store step, what
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-The last subchapter of the Model layer is about what goes wrong: <a href="/guide/05-11-errors">Chapter 5.11, Errors</a>. What actually calls into a manager — and how a write earns the overhead of a full Action — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, after it. The view state controller that turns a query's entities into what a view reads is <a href="/guide/07-2-view-state">Chapter 7.2</a>.
+The last subchapter of the Model layer is about what goes wrong: <a href="/guide/05-11-errors">Chapter 5.11, Errors</a>. What actually calls into a manager — and how a write earns the overhead of a full Action — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, after it. The view state controller that turns a query's entities into what a view reads is <a href="/guide/07-5-view-state-controllers">Chapter 7.5</a>.
 </div>

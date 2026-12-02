@@ -67,16 +67,16 @@ NotebookApp/
 │   │                                the user's tools and OS surfaces — a URL scheme handler feeding Chapter 8 would be the first occupant
 │   ├── UI/                          "What does the user see?" — and the controllers that serve one screen or component   7
 │   │   ├── ActionSenderValidation/  ActionSenderValidator, NotebookActionSenderValidator    6.3
-│   │   ├── Menus/                   NotebookMenuController, NSMenuItem+Values               7.5
+│   │   ├── Menus/                   NotebookMenuController, NSMenuItem+Values               7.10
 │   │   ├── Navigation/              NotebookNavigationState                                 8
 │   │   ├── Screens/                 one folder per screen; the read path lives WITH its screen
 │   │   │   ├── Workspace/           WorkspaceViewController                                 8
-│   │   │   ├── Sidebar/             NotebookSidebarViewController, NotebookSidebarController, NotebookListStateController + NotebookListState   7.4
-│   │   │   ├── NoteList/            NoteListViewController, NoteListStateController + NoteListState, NoteListView, NoteRowState   7.4
-│   │   │   ├── NoteDetail/          NoteDetailViewController, NoteDetailStateController + NoteDetailState, NoteEditorView, TagFilterButtonController   7.1, 7.2
+│   │   │   ├── Sidebar/             NotebookSidebarViewController, NotebookSidebarController, NotebookListStateController + NotebookListState   7.8
+│   │   │   ├── NoteList/            NoteListViewController, NoteListStateController + NoteListState, NoteListView, NoteRowState   7.5, 7.8
+│   │   │   ├── NoteDetail/          NoteDetailViewController, NoteDetailStateController + NoteDetailState, NoteEditorView, TagFilterButtonController   7.5, 7.7
 │   │   │   ├── Search/              NoteSearchController                                    5.8
 │   │   │   ├── WelcomeNotebook/     WelcomeNotebookViewController, WelcomeNotebookView — first-launch setup sheet   7.7
-│   │   │   └── Settings/            SettingsWindowController, SettingsTabViewController, SettingsForm; General/ and Appearance/ panes — a Screen, and per section a model, its component controller and a view   7.6
+│   │   │   └── Settings/            SettingsWindowController, SettingsTabViewController, SettingsForm; General/ and Appearance/ panes — a Screen, and per section a model, its component controller and a view   7.11
 │   │   ├── Shared/                  SyncStatusView, SyncStatusViewController, UnsyncedBadgeView; NotebookPicker/ — NotebookPicker, NotebookSelection, DefaultNotebookSelectionController   7.1, 7.7
 │   │   └── Support/                 view styles, input validators, display formatters
 │   └── Resources/
@@ -92,7 +92,7 @@ A few placements are worth spelling out, because each is a rule in miniature:
 - <strong>Jobs live next to the manager that enqueues them,</strong> with their result contexts, not in a `Jobs/` folder at the package root.
 - <strong>Validators live with the Actions they guard,</strong> in the Actions package. The action sender validators are AppKit and stay in `UI/`.
 - <strong>`NoteSearchController` is a view state controller</strong> that happens to demonstrate cancel-and-replace in <a href="/guide/05-8-execution-strategies">Chapter 5.8</a>, so it goes with its screen.
-- <strong>A state controller and its model share a file.</strong> `NoteDetailStateController.swift` declares both `NoteDetailStateController` and `NoteDetailState`, so `fileprivate(set)` makes the controller the model's only writer — <a href="/guide/07-2-view-state">Chapter 7.2</a>. The file is named for the controller; the model is what the screen's views receive.
+- <strong>A state controller and its model share a file.</strong> `NoteDetailStateController.swift` declares both `NoteDetailStateController` and `NoteDetailState`, so `fileprivate(set)` makes the controller the model's only writer — <a href="/guide/07-5-view-state-controllers">Chapter 7.5</a>. The file is named for the controller; the model is what the screen's views receive.
 - <strong>`SyncStatusViewController` is in `Shared/`</strong> because <a href="/guide/07-3-view-controllers">Chapter 7.3</a> embeds it in other screens; it is a component, not a screen.
 - <strong>`BackgroundControllers/` has no test mirror.</strong> The work each controller calls is an Action Controller's operation or a manager function, tested with the Action and the manager.
 

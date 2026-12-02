@@ -22,7 +22,7 @@ final class NotebookNavigationState {
 
 A navigation state object is a view state model whose writer is the parent view controller. There's no view state controller in front of it because nothing is loaded to fill it — the parent sets it from a child's closure, and children receive what they need from it as plain inputs. Children never share it: the sidebar doesn't write something the detail reads. One child reports to the parent, and the parent sets the other's input.
 
-It doesn't have to be an object, either. A parent routing on a single value — one selection, or a mode that picks which child shows — holds it as a `@Tracked` property and nothing more, which is the <em>Parent and child view controllers</em> example in <a href="/guide/07-7-screen-examples">Chapter 7.7</a>. The object earns its place once the selection is several values that belong together, as here, or has to be restored on relaunch.
+It doesn't have to be an object, either. A parent routing on a single value — one selection, or a mode that picks which child shows — holds it as a `@Tracked` property and nothing more, which is the <em>Parent and child view controllers</em> example in <a href="/guide/07-12-screen-examples">Chapter 7.12</a>. The object earns its place once the selection is several values that belong together, as here, or has to be restored on relaunch.
 
 ```swift
 @StateObserving
@@ -56,7 +56,7 @@ final class WorkspaceViewController: NSViewController {
 }
 ```
 
-The sidebar never calls into the detail controller. It fires a closure; the parent updates its navigation state; the tracked updater above — the render mechanism covered in <a href="/guide/07-4-state-observing">Chapter 7.4</a> — pushes the new input into the detail controller, which reacts to its own `notebookID` changing exactly the way any input property does.
+The sidebar never calls into the detail controller. It fires a closure; the parent updates its navigation state; the tracked updater above — the render mechanism covered in <a href="/guide/07-8-state-observing">Chapter 7.8</a> — pushes the new input into the detail controller, which reacts to its own `notebookID` changing exactly the way any input property does.
 
 ## Where navigation sits relative to controllers and actions
 

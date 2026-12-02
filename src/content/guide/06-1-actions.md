@@ -158,7 +158,7 @@ An Action carries no `result` either. What it produced is stored by the manager 
 
 A view that shows an operation while it runs takes one of two shapes, and the operation's lifetime decides which:
 
-- <strong>The operation lives and dies with the view</strong> — a form's submit, one step of a setup window. The view controller holds a flow controller, which awaits the Action Controller's `async` function, keeps the state the view shows, and offers `cancel()`. Closing the view stops the operation, and no other surface shows it. That is <a href="/guide/07-2-view-state">Chapter 7.2</a>.
+- <strong>The operation lives and dies with the view</strong> — a form's submit, one step of a setup window. The view controller holds a flow controller, which awaits the Action Controller's `async` function, keeps the state the view shows, and offers `cancel()`. Closing the view stops the operation, and no other surface shows it. That is <a href="/guide/07-6-flow-controllers">Chapter 7.6</a>.
 - <strong>The operation outlives the view, or other surfaces show or cancel it</strong> — a sync that keeps going with its window closed, an import the activity list shows. The view holds the Action it was given and binds to its `status`: the result-window pattern in <a href="/guide/06-2-action-controllers">Chapter 6.2</a>.
 
 Neither shape asks `ActionManager` which Action is "its" one. The first awaits the function it called; the second holds the Action it was handed.

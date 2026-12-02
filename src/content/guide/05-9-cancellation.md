@@ -32,7 +32,7 @@ func cancel() {
 
 Only store the task when cancellation is a real requirement — a view dismissed mid-load, a newer request superseding an older one. A quick fire-and-forget call needs nothing beyond `Task { try? await … }`.
 
-<strong>On a screen, the task belongs to the controller that runs the work, not to the view controller.</strong> The view state controller above keeps the task of its load; a flow controller keeps the task of the flow it runs and cancels it in its own `cancel()`. The view controller keeps no task: when the sheet closes, it calls the controller's `cancel()`. <a href="/guide/07-2-view-state">Chapter 7.2</a> has both kinds of controller.
+<strong>On a screen, the task belongs to the controller that runs the work, not to the view controller.</strong> The view state controller above keeps the task of its load; a flow controller keeps the task of the flow it runs and cancels it in its own `cancel()`. The view controller keeps no task: when the sheet closes, it calls the controller's `cancel()`. <a href="/guide/07-5-view-state-controllers">Chapter 7.5</a> and <a href="/guide/07-6-flow-controllers">Chapter 7.6</a> have the two kinds of controller.
 
 <strong>One layer up, the same shape.</strong> An action controller's operation is a plain `async throws` function too. `ActionManager.dispatch(_:)` hands back a task and is the primitive; the action controller awaits that task under a cancellation handler that cancels the Action, so the caller's own task stays the one handle for the whole operation and no caller ever receives the dispatch's task. <a href="/guide/06-2-action-controllers">Chapter 6.2</a> shows it.
 
@@ -172,5 +172,5 @@ Not worth it: a fast fire-and-forget call that completes in milliseconds; a muta
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-The last subchapter of the Model layer names the database: <a href="/guide/05-10-core-data-models">Chapter 5.10, Core Data Models</a>. What actually calls into a manager — and how a write earns the overhead of a full Action — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, after it. The view state controller that owns and cancels its loading task, the consumer side of everything above, is <a href="/guide/07-2-view-state">Chapter 7.2</a>; testing async, job-based code through its application behavior is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
+The last subchapter of the Model layer names the database: <a href="/guide/05-10-core-data-models">Chapter 5.10, Core Data Models</a>. What actually calls into a manager — and how a write earns the overhead of a full Action — is <a href="/guide/06-actions-and-controllers">Chapter 6</a>, after it. The view state controller that owns and cancels its loading task, the consumer side of everything above, is <a href="/guide/07-5-view-state-controllers">Chapter 7.5</a>; testing async, job-based code through its application behavior is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
 </div>

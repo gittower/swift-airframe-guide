@@ -36,8 +36,8 @@
       "updated_at": "2026-09-12T11:09:20.214+00:00",
       "sha256": "df0b2c359f2c3cf29b296f529dbcd780cfa6488526fa9eca4a0bdaf6d228d931",
       "chapters": [
-        "07-1-views",
-        "07-4-state-observing"
+        "07-8-state-observing",
+        "07-7-component-controllers"
       ]
     },
     "model-queries-static-accessors-via-model-queries-swift": {
@@ -58,18 +58,18 @@
       "updated_at": "2026-11-29T18:24:34.602+00:00",
       "sha256": "0a41eba23c1a2df6a657b19ac8f0a9e51626cc398bf5288a3f176284329710f3",
       "chapters": [
-        "07-1-views",
-        "07-2-view-state",
-        "07-4-state-observing"
+        "07-5-view-state-controllers",
+        "07-4-view-state",
+        "07-8-state-observing"
       ]
     },
     "view-state-management-patterns-and-lifecycle": {
       "updated_at": "2026-11-29T18:23:42.338+00:00",
       "sha256": "173590c1466527837bfc0d3d8a5ad921219f8457e516e83bf581bbe317f9732b",
       "chapters": [
-        "07-1-views",
-        "07-2-view-state",
-        "07-4-state-observing",
+        "07-4-view-state",
+        "07-5-view-state-controllers",
+        "07-8-state-observing",
         "08-navigation"
       ]
     },
@@ -127,8 +127,8 @@
       "sha256": "77788995abd15c70ac2314578ada10ff81bb8188b645a9acbc680857bc779cf8",
       "chapters": [
         "01-getting-started",
-        "07-1-views",
-        "07-2-view-state"
+        "07-2-hosting-swiftui",
+        "07-1-views"
       ]
     },
     "swift-test-base-class-subclass-testcase-and-use-userdefaults-shared": {
@@ -145,7 +145,7 @@
         "06-1-actions",
         "06-2-action-controllers",
         "06-actions-and-controllers",
-        "07-2-view-state"
+        "07-4-view-state"
       ]
     },
     "manager-function-vs-action": {
@@ -288,14 +288,14 @@
       "updated_at": "2026-09-19T13:57:58.182+00:00",
       "sha256": "c89e416cd0ea6fefc53902b55037f946cd861dd1a3769579d99934bff1bf8e65",
       "chapters": [
-        "07-5-menus"
+        "07-10-menus"
       ]
     },
     "managing-menus": {
       "updated_at": "2026-11-23T12:28:43.811+00:00",
       "sha256": "fe2b0bb1c223b76b5ad791ea737588e6b1247f908b5b0220f81aebcf4c6cd74b",
       "chapters": [
-        "07-5-menus"
+        "07-10-menus"
       ]
     },
     "text-plugin-system-architecture": {
@@ -322,7 +322,7 @@
       "updated_at": "2026-09-19T11:14:53.512+00:00",
       "sha256": "7bef2e37a3e7a4263d2c455df27a79fbe4c40ddb734c7928d58475da36f299bd",
       "chapters": [
-        "07-1-views"
+        "07-2-hosting-swiftui"
       ]
     },
     "programmatic-views-view-composition-and-swapping": {
@@ -351,7 +351,7 @@
       "sha256": "5fd297bd9e73199dfac6dce74a17aa4bff4377e3be6b0d960af6b6307be52100",
       "chapters": [
         "07-1-views",
-        "07-2-view-state"
+        "07-5-view-state-controllers"
       ]
     },
     "view-styling-guideline-replacing-viewstyles-with-local-definitions": {
@@ -409,7 +409,7 @@
       "updated_at": "2026-11-29T18:15:08.144+00:00",
       "sha256": "0cc460b1a9c2c6637f99c7a0f06ccccc4ff692e11b7ee85192d19c235df68042",
       "chapters": [
-        "07-6-settings-window"
+        "07-11-settings-window"
       ]
     },
     "auditable-components-and-layers-audit-skill-map": {
@@ -456,14 +456,14 @@
       "updated_at": "2026-11-29T18:14:17.045+00:00",
       "sha256": "c8db5861a02c0198f81fec318ea83de45ec3cf88f79e2924601c21dbcde99c8d",
       "chapters": [
-        "07-4-state-observing"
+        "07-9-choosing-an-observation-tool"
       ]
     },
     "screen-example-parent-and-child-view-controllers": {
       "updated_at": "2026-11-17T11:00:13.101+00:00",
       "sha256": "19c1deaba6dd8bf8257e195ae83d86e9c40013a8d3316f95c3ccd01da512414c",
       "chapters": [
-        "07-7-screen-examples",
+        "07-12-screen-examples",
         "07-3-view-controllers",
         "08-navigation"
       ]
@@ -472,14 +472,14 @@
       "updated_at": "2026-11-26T12:01:53.084+00:00",
       "sha256": "1c9212d4b0606a44583fadd1d757243d31b699646692fff966dd10f3b21c97bf",
       "chapters": [
-        "07-7-screen-examples"
+        "07-12-screen-examples"
       ]
     },
     "screen-example-long-running-operation": {
       "updated_at": "2026-11-26T12:01:41.928+00:00",
       "sha256": "47dccf03bdb2cec742b8a0a984694eab77577b8e721ebe151ac7f228b4ec7967",
       "chapters": [
-        "07-7-screen-examples",
+        "07-12-screen-examples",
         "09-6-testing-each-layer"
       ]
     },
@@ -487,14 +487,14 @@
       "updated_at": "2026-11-17T10:59:44.08+00:00",
       "sha256": "11154ecd99884045287b31f6f2389d3e89c8db3c864658c75cec704f4708eeab",
       "chapters": [
-        "07-7-screen-examples"
+        "07-12-screen-examples"
       ]
     },
     "screen-example-form-with-an-async-submit": {
       "updated_at": "2026-11-30T22:00:21.726+00:00",
       "sha256": "e85902287a6721538bea5a47eb3efce267d4eec8f459d39c61994626594ff696",
       "chapters": [
-        "07-7-screen-examples",
+        "07-6-flow-controllers",
         "07-1-views"
       ]
     },
@@ -502,7 +502,7 @@
       "updated_at": "2026-11-17T10:59:23.349+00:00",
       "sha256": "36577e3ac31088be262438014292bc891f4c27efcfd994a83709fc3f0c0de802",
       "chapters": [
-        "07-2-view-state"
+        "07-5-view-state-controllers"
       ]
     },
     "structuring-a-screen-view-controller-view-and-state": {
@@ -510,12 +510,14 @@
       "sha256": "12511fe47e85315b3fa7c81f592aec7bc1738042c7a8f2b1a931dede49eb5b0e",
       "chapters": [
         "07-the-view-layer",
-        "07-2-view-state",
+        "07-4-view-state",
+        "07-5-view-state-controllers",
+        "07-6-flow-controllers",
+        "07-7-component-controllers",
         "07-3-view-controllers",
         "03-the-controller-layer",
         "09-1-which-tests-to-write",
-        "09-6-testing-each-layer",
-        "07-7-screen-examples"
+        "09-6-testing-each-layer"
       ]
     },
     "model-layer-patterns-e-f-settings-and-app-state": {
@@ -565,16 +567,15 @@
         "05-3-the-manager",
         "05-4-jobs",
         "06-2-action-controllers",
-        "07-7-screen-examples"
+        "07-12-screen-examples"
       ],
       "updated_at": "2026-12-01T05:46:00.541+00:00",
       "sha256": "6b86cb00d51be642ae5fcdae57958a39c9f1ecb6595182d6630bed54e29f08fa"
     },
     "screen-example-reusable-component-with-its-own-controller": {
       "chapters": [
-        "07-7-screen-examples",
-        "07-6-settings-window",
-        "07-1-views"
+        "07-7-component-controllers",
+        "07-11-settings-window"
       ],
       "updated_at": "2026-11-29T18:13:00.355+00:00",
       "sha256": "7ea8aba6171707d7d6e40629e501dd666972c2eced4313b93945745a8992e768"

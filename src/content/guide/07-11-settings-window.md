@@ -2,14 +2,85 @@
 title: "The Settings Window"
 description: "The settings window is the first complete window most apps build after the main one, and it exercises the whole view layer at once: an app-level window controller, an AppKit tab controller with toolbar tabs, SwiftUI panes hosted as ordinary content views, and the settings objects from Chapter 2.4 behind them. This subchapter builds the notebook app's settings window end to end — window, tabs, panes, sections, and the two-column form they share."
 order: 7
-subOrder: 6
+subOrder: 11
 ---
 
-The settings window is the first complete window most apps build after the main one, and it exercises the whole view layer at once: an app-level window controller, an AppKit tab controller with toolbar tabs, SwiftUI panes hosted as ordinary content views, and the settings objects from <a href="/guide/02-4-settings">Chapter 2.4</a> behind them. This subchapter builds the notebook app's settings window end to end — window, tabs, panes, sections, and the two-column form they share. It assumes the view contract from <a href="/guide/07-1-views">Chapter 7.1</a> and the state pair from <a href="/guide/07-2-view-state">Chapter 7.2</a>; neither is re-explained here.
+The settings window is the first complete window most apps build after the main one, and it exercises the whole view layer at once: an app-level window controller, an AppKit tab controller with toolbar tabs, SwiftUI panes hosted as ordinary content views, and the settings objects from <a href="/guide/02-4-settings">Chapter 2.4</a> behind them. This subchapter builds the notebook app's settings window end to end — window, tabs, panes, sections, and the two-column form they share. It assumes the view contract from <a href="/guide/07-1-views">Chapter 7.1</a>, the kinds of state from <a href="/guide/07-4-view-state">Chapter 7.4</a>, and the component controller from <a href="/guide/07-7-component-controllers">Chapter 7.7</a>; none of them is re-explained here.
 
 ## The shape
 
 The window is the System Settings shape: a row of toolbar tabs, one pane per tab, the window titled after the selected pane. Nothing about it is custom — AppKit's `NSTabViewController` in its toolbar style produces exactly that window, manages the toolbar and the title, and hosts each pane as a plain child view controller. Every pane is SwiftUI, hosted once in an `NSHostingController` and never re-hosted. Inside a pane, the content is a stack of independent <em>sections</em>, each rendering one group of related settings.
+
+<figure class="diagram">
+<svg viewBox="0 0 760 590" role="img" aria-label="Diagram of the settings window's structure. At the top left, the Settings menu item or a deep link calls show(tab) on SettingsWindowController, an NSWindowController reached through a shared instance. Its contentViewController is SettingsTabViewController, an NSTabViewController in toolbar style, drawn with two toolbar tabs, General and Appearance; it holds one tab per pane and titles the window. An accent arrow from the General tab leads down into a dashed container labelled NSHostingController with a preferredContentSize of 680 by 400. Inside it, GeneralSettingsScreen, the SwiftUI Screen that owns one controller per section, has arrows to three objects: EditorSectionView, which has no model and no controller; SyncSectionView, which receives sync.schedule; and SyncSectionController, a component controller from Chapter 7.7 that the Screen keeps in State and activates. SyncSectionView binds to the SyncSchedule model, which SyncSectionController fills and observes. Below the container, outside it, the settings objects: EditorSectionView binds straight to EditorSettings through Binding get and set, and SyncSectionController reloads from and saves to SyncSettings. Both settings objects are UserDefault-backed, from Chapter 2.4.">
+<defs>
+<marker id="arrSettings" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+</marker>
+<marker id="arrSettingsAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/>
+</marker>
+</defs>
+<rect x="20" y="18" width="170" height="52" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="105" y="40" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">Settings… item</text>
+<text x="105" y="57" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">or a deep link</text>
+<rect x="260" y="18" width="240" height="52" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="380" y="40" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">SettingsWindowController</text>
+<text x="380" y="57" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">NSWindowController · shared</text>
+<line x1="190" y1="44" x2="258" y2="44" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrSettings)"/>
+<text x="224" y="36" text-anchor="middle" font-family="var(--font-mono)" font-size="10">show(tab)</text>
+<line x1="380" y1="70" x2="380" y2="108" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrSettings)"/>
+<text x="388" y="94" font-family="var(--font-mono)" font-size="10.5">contentViewController</text>
+<rect x="200" y="110" width="360" height="82" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="380" y="132" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">SettingsTabViewController</text>
+<text x="380" y="148" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">NSTabViewController · toolbar style</text>
+<rect x="293" y="158" width="72" height="22" rx="6" fill="none" stroke="var(--accent)" stroke-width="1.4"/>
+<text x="329" y="173" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--accent)">General</text>
+<rect x="377" y="158" width="90" height="22" rx="6" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.85"/>
+<text x="422" y="173" text-anchor="middle" font-family="var(--font-mono)" font-size="10">Appearance</text>
+<text x="572" y="146" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">one tab per pane</text>
+<text x="572" y="162" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">titles the window</text>
+<line x1="329" y1="180" x2="329" y2="226" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arrSettingsAccent)"/>
+<text x="337" y="212" font-family="var(--font-mono)" font-size="10" fill="var(--accent)">hosts the pane, once</text>
+<rect x="30" y="228" width="700" height="262" rx="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 5" opacity="0.8"/>
+<text x="718" y="245" text-anchor="end" font-family="var(--font-mono)" font-size="10" opacity="0.75">NSHostingController · preferredContentSize 680 × 400</text>
+<rect x="230" y="256" width="300" height="50" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="380" y="277" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">GeneralSettingsScreen</text>
+<text x="380" y="294" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">SwiftUI Screen · owns a controller per section</text>
+<rect x="50" y="350" width="190" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="145" y="370" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">EditorSectionView</text>
+<text x="145" y="387" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">no model, no controller</text>
+<rect x="285" y="350" width="190" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="380" y="370" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">SyncSectionView</text>
+<text x="380" y="387" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">@Bindable schedule</text>
+<rect x="520" y="350" width="190" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="615" y="370" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">SyncSectionController</text>
+<text x="615" y="387" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">component controller · 7.7</text>
+<polyline points="290,306 290,326 145,326 145,348" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrSettings)"/>
+<line x1="380" y1="306" x2="380" y2="348" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrSettings)"/>
+<text x="372" y="338" text-anchor="end" font-family="var(--font-mono)" font-size="10">sync.schedule</text>
+<polyline points="470,306 470,326 615,326 615,348" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrSettings)"/>
+<text x="542" y="320" text-anchor="middle" font-family="var(--font-mono)" font-size="10">@State · activates</text>
+<rect x="400" y="430" width="160" height="46" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="480" y="450" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">SyncSchedule</text>
+<text x="480" y="466" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">@Observable · read-write</text>
+<line x1="430" y1="400" x2="430" y2="428" stroke="currentColor" stroke-width="1.5" marker-start="url(#arrSettings)" marker-end="url(#arrSettings)"/>
+<text x="422" y="418" text-anchor="end" font-family="var(--font-mono)" font-size="10">binds</text>
+<line x1="540" y1="400" x2="540" y2="428" stroke="currentColor" stroke-width="1.5" marker-start="url(#arrSettings)" marker-end="url(#arrSettings)"/>
+<text x="532" y="418" text-anchor="end" font-family="var(--font-mono)" font-size="10">fills · observes</text>
+<rect x="50" y="520" width="190" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="145" y="540" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">EditorSettings</text>
+<text x="145" y="557" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">@UserDefault · Chapter 2.4</text>
+<rect x="520" y="520" width="190" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="615" y="540" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">SyncSettings</text>
+<text x="615" y="557" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">@UserDefault · Chapter 2.4</text>
+<line x1="145" y1="400" x2="145" y2="518" stroke="currentColor" stroke-width="1.5" marker-start="url(#arrSettings)" marker-end="url(#arrSettings)"/>
+<text x="153" y="460" font-family="var(--font-mono)" font-size="10">Binding(get:set:)</text>
+<line x1="650" y1="400" x2="650" y2="518" stroke="currentColor" stroke-width="1.5" marker-start="url(#arrSettings)" marker-end="url(#arrSettings)"/>
+<text x="642" y="460" text-anchor="end" font-family="var(--font-mono)" font-size="10">reload · save</text>
+</svg>
+<figcaption>One window controller, one tab controller, and one <code>NSHostingController</code> per tab, each hosting its pane's Screen once. The Screen owns its sections' controllers; the sections show the two shapes a section takes. The Editor section binds straight to its settings object. The Sync section edits a read-write model that a component controller fills from the settings object and stores back. The New Notes section, left out here, takes the second shape with the default-notebook picker from <a href="/guide/07-7-component-controllers">Chapter 7.7</a>, and the Appearance pane is hosted the same way.</figcaption>
+</figure>
 
 <div class="table-wrap">
 <table>
@@ -20,7 +91,7 @@ The window is the System Settings shape: a row of toolbar tabs, one pane per tab
 <tr><td><strong>&lt;Pane&gt;SettingsScreen</strong></td><td>SwiftUI <code>Screen</code></td><td>The pane's root. Owns one controller per section, passes each controller's model to its section view, and activates the controllers while the pane is on screen. Plays the view-controller role for the pane.</td></tr>
 <tr><td><strong>&lt;Section&gt;SectionView</strong></td><td>SwiftUI <code>View</code></td><td>Renders one section from its read-write model and binds its controls to it. Previewable with a model built from literals.</td></tr>
 <tr><td><strong>The section's model</strong>, e.g. <code>SyncSchedule</code></td><td><code>@MainActor @Observable</code> class</td><td>What the section offers and what the user chose, with the rules that tie the two together.</td></tr>
-<tr><td><strong>&lt;Section&gt;SectionController</strong></td><td><code>@StateObserving @MainActor</code> class — a component controller</td><td>Owns the section's model, fills it from the settings object, and stores what the user changes. Keeps no other state.</td></tr>
+<tr><td><strong>&lt;Section&gt;SectionController</strong></td><td><code>@StateObserving @MainActor</code> class — a <a href="/guide/07-7-component-controllers">component controller</a></td><td>Owns the section's model, fills it from the settings object, and stores what the user changes. Keeps no other state.</td></tr>
 <tr><td><strong>Settings objects</strong></td><td><code>@MainActor</code> class on <code>@UserDefault</code>, from <a href="/guide/02-4-settings">2.4</a></td><td>The model. The only thing any section controller writes.</td></tr>
 </tbody>
 </table>
@@ -187,7 +258,7 @@ struct GeneralSettingsScreen: View {
 
 The Screen does three things per section that has a controller: it creates the controller, passes the controller's model to the section view, and activates the controller while the pane is on screen. It writes no code for loading or storing a setting. While a controller is active, a change to its setting — from this section, another window, a script — refills the model, and the view re-renders because it reads the model. A pane that is not on screen observes nothing; its controllers fill their models again when it appears. As the pane grows it gains one section view and, where needed, one controller each, and the Screen stays a list.
 
-Three sections, wired three ways. The Editor section binds straight to its settings object. The New Notes section is the reusable default-notebook picker from <a href="/guide/07-7-screen-examples">Chapter 7.7</a>, dropped into the form — its controller is the same `DefaultNotebookSelectionController` the first-launch setup sheet owns:
+Three sections, wired three ways. The Editor section binds straight to its settings object. The New Notes section is the reusable default-notebook picker from <a href="/guide/07-7-component-controllers">Chapter 7.7</a>, dropped into the form — its controller is the same `DefaultNotebookSelectionController` the first-launch setup sheet owns, and the Screen above is the picker's second owner:
 
 ```swift
 // UI/Screens/Settings/General/NewNotesSectionView.swift
@@ -209,7 +280,7 @@ The Sync section is used only here, but derives what it offers from its settings
 
 ## A section that binds directly
 
-The Editor section is the `EditorSettings` object from <a href="/guide/02-4-settings">Chapter 2.4</a>, edited in place. Every control maps one-to-one onto a property of the settings object; nothing is derived, filtered, or validated; writing the property <em>is</em> the whole effect. That is the one exception <a href="/guide/07-2-view-state">Chapter 7.2</a> grants to the state-and-closures rule — a flat settings object is its own manager, so there is no controller to go around — and the section reads the shared settings object and binds to it:
+The Editor section is the `EditorSettings` object from <a href="/guide/02-4-settings">Chapter 2.4</a>, edited in place. Every control maps one-to-one onto a property of the settings object; nothing is derived, filtered, or validated; writing the property <em>is</em> the whole effect. That is the one exception <a href="/guide/07-1-views">Chapter 7.1</a> grants to the state-and-closures rule — a flat settings object is its own manager, so there is no controller to go around — and the section reads the shared settings object and binds to it:
 
 ```swift
 // UI/Screens/Settings/General/EditorSectionView.swift
@@ -242,7 +313,7 @@ Reactivity is free: the properties are read inside `body`, each `@UserDefault` p
 
 The Sync section has one wrinkle: the interval picker is only meaningful while automatic sync is on. That's a value <em>derived</em> from a setting, not a setting — and per <a href="/guide/05-7-model-shapes">Chapter 5.7</a>, the moment a screen derives, combines, or filters what a settings object holds, it has graduated to needing its own display object like everything else. A section that also validates a selection, computes the list of options offered, or triggers an effect beyond the write itself graduates for the same reason.
 
-The section becomes three types: a read-write model that holds what the section offers and what the user chose, the controller that connects it to the settings object, and the view. The controller is a component controller from <a href="/guide/07-2-view-state">Chapter 7.2</a> — the same shape as the default-notebook picker's, in front of a section instead of a reusable control.
+The section becomes three types: a read-write model that holds what the section offers and what the user chose, the controller that connects it to the settings object, and the view. The controller is a component controller from <a href="/guide/07-7-component-controllers">Chapter 7.7</a> — the same shape as the default-notebook picker's, in front of a section instead of a reusable control.
 
 ```swift
 // UI/Screens/Settings/General/SyncSchedule.swift
@@ -318,7 +389,7 @@ final class SyncSectionController {
 }
 ```
 
-The controller subscribes to the settings, fills the model, and then observes the model. That order matters: `observe({ read }, perform:)` doesn't fire for the value it starts with, so filling the model stores nothing. `save()` skips a value that is already stored, which ends the chain a reload would otherwise start — the reload changes the model, and the change runs `save()`. The closures that read the model capture `self` weakly, because the model keeps a pending observation until its next change and the controller owns the model.
+It is the picker's controller over a different store, and every detail carries over unchanged: subscribe, seed, then observe the model; `save()` skips a value that is already stored; the closures that read the model capture `self` weakly. <a href="/guide/07-7-component-controllers">Chapter 7.7</a> gives the reason for each.
 
 The controller is not `@Observable`, keeps no copy of a setting besides the model the view edits, and is never handed to the view. It decides nothing: when the interval can be edited is the model's rule, and so is anything else about what the section offers or selects. There is nothing to load asynchronously, so it carries no `Task`. A section whose options take time to load — a list fetched from the sync server, say — gets a loader for them next to it, and the Screen passes the loaded options and the model to the view as two objects.
 
@@ -369,7 +440,7 @@ struct SyncSectionView: View {
 }
 ```
 
-The view reports no edit. Flipping the toggle or picking an interval is a write to the model through a binding, and the controller stores it: an edit is not an intent, <a href="/guide/07-2-view-state">Chapter 7.2</a>. A section with a button that asks for something to be done — "Sync Now" — reports that through a closure, and the Screen decides what it means.
+The view reports no edit. Flipping the toggle or picking an interval is a write to the model through a binding, and the controller stores it: an edit is not an intent, <a href="/guide/07-1-views">Chapter 7.1</a>. A section with a button that asks for something to be done — "Sync Now" — reports that through a closure, and the Screen decides what it means.
 
 <div class="rule">
 <span class="rule-label">The rule</span>
@@ -450,7 +521,7 @@ The settings object is the funnel, and everything that cares about the value rea
 
 ## The form
 
-Every section renders through the same two-column form: a right-aligned label column and a control column, split 38/62, labels ending in a colon, each label lined up on the first text baseline of the control column so a label sits level with the first of several stacked checkboxes. It's the classic Mac preferences layout, and since SwiftUI's `Form` sizes its columns to content rather than proportionally, it's a small custom `Layout` — the one piece of this chapter worth lifting verbatim:
+Every section renders through the same two-column form: a right-aligned label column and a control column, split 38/62, labels ending in a colon, each label lined up on the first text baseline of the control column so a label sits level with the first of several stacked checkboxes. It's the classic Mac preferences layout, and since SwiftUI's `Form` sizes its columns to content rather than proportionally, it's a small custom `Layout` — the one piece of this subchapter worth lifting verbatim:
 
 ```swift
 // UI/Screens/Settings/SettingsForm.swift
@@ -596,7 +667,7 @@ The `.top(padding:)` alignment exists for the Appearance section: its control is
 
 ## Where it lives, and how it's tested
 
-The settings <em>objects</em> are model — `App/Settings/` in <a href="/guide/01-1-project-layout">Chapter 1.1</a>'s tree, next to the app environment they belong to. Everything in this chapter is one screen, and lives with it — except the default-notebook picker, which serves several screens and lives with the shared UI:
+The settings <em>objects</em> are model — `App/Settings/` in <a href="/guide/01-1-project-layout">Chapter 1.1</a>'s tree, next to the app environment they belong to. Everything in this subchapter is one screen, and lives with it — except the default-notebook picker, which serves several screens and lives with the shared UI:
 
 ```
 UI/Screens/Settings/
@@ -621,11 +692,11 @@ UI/Shared/NotebookPicker/
 └── DefaultNotebookSelectionController.swift
 ```
 
-Naming follows what the user sees: the pane is named after its tab, the section after its heading, and a section's controller and view share the section's name with a `Controller` or `View` suffix — never `Settings`, which is the model's word. `SyncSettings` is the object in `App/Settings/`; `SyncSection…` is the UI that edits it. The section's read-write model is named for what it represents — `SyncSchedule`, `AppearanceChoice` — like any other state object in <a href="/guide/07-2-view-state">Chapter 7.2</a>. A control that is also used outside the settings window is named for what it edits and lives with the shared UI, not in the pane's folder.
+Naming follows what the user sees: the pane is named after its tab, the section after its heading, and a section's controller and view share the section's name with a `Controller` or `View` suffix — never `Settings`, which is the model's word. `SyncSettings` is the object in `App/Settings/`; `SyncSection…` is the UI that edits it. The section's read-write model is named for what it represents — `SyncSchedule`, `AppearanceChoice` — like any other state object in <a href="/guide/07-4-view-state">Chapter 7.4</a>. A control that is also used outside the settings window is named for what it edits and lives with the shared UI, not in the pane's folder.
 
 Testing splits the same way. The settings objects are tested as models — <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> — against the isolated `UserDefaults` suite that <a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>'s `.isolatedDefaults` trait installs. A section's model is tested on the rules it carries, constructed directly — `SyncSchedule(syncsAutomatically: false)` can't edit its interval; a model that only holds values has no rules and gets no test. A section controller is not tested: it connects the settings object to the model and decides nothing. The views are covered by their previews, one per state, and are not unit-tested; the window and tab controllers are wiring, and aren't either. That a section stores what the user picks, and follows a change made elsewhere, is checked by hand in the running app.
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-Opening the window on a given pane from a URL is one use of the navigation stack in <a href="/guide/08-navigation">Chapter 8</a>. Testing the settings objects and section models built here is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>. The recurring shapes of every other screen — derived values, a form with an async submit, a long-running operation, and the reusable default-notebook picker the New Notes section borrows — are next: <a href="/guide/07-7-screen-examples">Chapter 7.7</a>.
+Opening the window on a given pane from a URL is one use of the navigation stack in <a href="/guide/08-navigation">Chapter 8</a>. Testing the settings objects and section models built here is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>. Whole screens built from the same parts — derived values, a long-running operation, several concerns on one screen, a parent routing between its children — are next: <a href="/guide/07-12-screen-examples">Chapter 7.12</a>.
 </div>

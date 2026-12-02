@@ -31,7 +31,7 @@ Everything else in this chapter is machinery in service of that one sentence. A 
 <text x="155" y="57" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">mutate path · Chapters 4 and 6</text>
 <rect x="440" y="18" width="240" height="52" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
 <text x="560" y="40" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="13">View State Controller</text>
-<text x="560" y="57" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">read path · Chapter 7.2</text>
+<text x="560" y="57" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" opacity="0.7">read path · Chapter 7.5</text>
 <rect x="50" y="104" width="420" height="190" rx="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 5" opacity="0.8"/>
 <text x="458" y="121" text-anchor="end" font-family="var(--font-mono)" font-size="10" opacity="0.75">NotebookEnvironment · one per notebook</text>
 <rect x="70" y="134" width="170" height="46" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
@@ -90,7 +90,7 @@ Each piece has one job, and one subchapter:
 Everything that calls into the model layer sits above it, and the callers on the mutate path come in two kinds:
 
 - <strong>An Action, through its action controller</strong>, for a write that has identity: it can fail in a way the user must act on, takes long enough to watch, or is worth tracking. The action controller offers the operation as an `async throws` function, and whoever starts the write goes through that function — a user's gesture, a sheet's flow controller running an operation that lives and dies with the sheet, a background controller on a timer. None of them builds the Action or calls the manager for that write itself. Whether the operation is contained in one window or visible everywhere decides who owns its lifetime, not whether it is an Action. <a href="/guide/06-actions-and-controllers">Chapter 6</a>.
-- <strong>A direct call</strong>, for a write without identity: instant, local, nothing the user could act on if it failed — toggling a note's pinned flag, a reusable control storing the one setting it edits through its component controller (<a href="/guide/07-1-views">Chapter 7.1</a>).
+- <strong>A direct call</strong>, for a write without identity: instant, local, nothing the user could act on if it failed — toggling a note's pinned flag, a reusable control storing the one setting it edits through its component controller (<a href="/guide/07-7-component-controllers">Chapter 7.7</a>).
 
 Callers on the read path never call a manager for state; they query the model. And whatever a manager throws is already the domain's own error, mapped once below the manager's surface, which every caller above passes on unchanged — <a href="/guide/05-11-errors">Chapter 5.11</a>.
 

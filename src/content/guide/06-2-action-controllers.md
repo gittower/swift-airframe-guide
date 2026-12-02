@@ -134,7 +134,7 @@ The second shape from <a href="/guide/06-1-actions">Chapter 6.1</a> — an opera
 
 1. The Action Controller dispatches the Action and opens the result window at once, with a loading view controller as its content.
 1. The loading view controller renders `action.status` into its view's state — a progress bar, a spinner, a Cancel button that calls `ActionManager.shared.cancel(_:)` with the Action.
-1. The window controller observes `action.status`, re-arming on each change, per <a href="/guide/07-4-state-observing">Chapter 7.4</a>.
+1. The window controller observes `action.status`, re-arming on each change, per <a href="/guide/07-8-state-observing">Chapter 7.8</a>.
 1. On `.succeeded`, it fetches the result from the domain manager, builds view state from it, and swaps the content in.
 1. On `.failed` or `.cancelled`, the loading view stays: its label becomes the terminal message, the error's own text when it failed, and Cancel becomes Close.
 
@@ -142,5 +142,5 @@ Results live on the manager, not on the Action — the Action stays focused on l
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-Validators — the precondition checks a view controller uses to enable or disable the menu items and buttons that reach these entries — get their own subchapter next: <a href="/guide/06-3-action-validation">Chapter 6.3, Action Validation</a>. The flow controller that awaits the <code>async</code> function for a view is <a href="/guide/07-2-view-state">Chapter 7.2</a>; the jobs and the runner used throughout Actions are covered properly in <a href="/guide/05-4-jobs">Chapter 5.4</a> and <a href="/guide/05-5-runners-and-scheduling">Chapter 5.5</a>.
+Validators — the precondition checks a view controller uses to enable or disable the menu items and buttons that reach these entries — get their own subchapter next: <a href="/guide/06-3-action-validation">Chapter 6.3, Action Validation</a>. The flow controller that awaits the <code>async</code> function for a view is <a href="/guide/07-6-flow-controllers">Chapter 7.6</a>; the jobs and the runner used throughout Actions are covered properly in <a href="/guide/05-4-jobs">Chapter 5.4</a> and <a href="/guide/05-5-runners-and-scheduling">Chapter 5.5</a>.
 </div>

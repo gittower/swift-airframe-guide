@@ -23,10 +23,10 @@ Every type that coordinates, or that a view shows, has one of these roles. The s
 <thead><tr><th>Role</th><th>Its job</th><th>It calls</th><th>Tested</th><th>Covered in</th></tr></thead>
 <tbody>
 <tr><td><strong>View controller</strong></td><td>Owns its views; passes state in and takes intents out. Part of the View layer.</td><td>View state controllers, flow controllers, action controllers; it activates its component controllers</td><td>No</td><td><a href="/guide/07-3-view-controllers">7.3</a></td></tr>
-<tr><td><strong>View state model</strong></td><td>What a view shows or lets the user edit. Read-only: one writer, and the view can't change it. Read-write: the user edits it, and it carries its own rules — is it complete, is it valid, what does it produce.</td><td>Nothing</td><td>Yes, its rules</td><td><a href="/guide/07-2-view-state">7.2</a></td></tr>
-<tr><td><strong>View state controller</strong></td><td>Shapes view state models from the model layer when that takes work: loading, aggregating, reloading on a change. Usually called a loader.</td><td>The model, reading only</td><td>Yes</td><td><a href="/guide/07-2-view-state">7.2</a></td></tr>
-<tr><td><strong>Flow controller</strong></td><td>Runs one higher-level flow for its view controller: the steps, the state the view shows, the cancel and the outcome.</td><td>Whatever the flow needs: an action controller, a manager's answer, a helper</td><td>No</td><td><a href="/guide/07-2-view-state">7.2</a></td></tr>
-<tr><td><strong>Component controller</strong></td><td>Owns one reusable view component: the behavior around an AppKit control, or the read-write model of a control that edits one stored value — filling it from the store and storing what the user changes.</td><td>The store it mirrors, such as a settings object</td><td>No</td><td><a href="/guide/07-1-views">7.1</a></td></tr>
+<tr><td><strong>View state model</strong></td><td>What a view shows or lets the user edit. Read-only: one writer, and the view can't change it. Read-write: the user edits it, and it carries its own rules — is it complete, is it valid, what does it produce.</td><td>Nothing</td><td>Yes, its rules</td><td><a href="/guide/07-4-view-state">7.4</a></td></tr>
+<tr><td><strong>View state controller</strong></td><td>Shapes view state models from the model layer when that takes work: loading, aggregating, reloading on a change. Usually called a loader.</td><td>The model, reading only</td><td>Yes</td><td><a href="/guide/07-5-view-state-controllers">7.5</a></td></tr>
+<tr><td><strong>Flow controller</strong></td><td>Runs one higher-level flow for its view controller: the steps, the state the view shows, the cancel and the outcome.</td><td>Whatever the flow needs: an action controller, a manager's answer, a helper</td><td>No</td><td><a href="/guide/07-6-flow-controllers">7.6</a></td></tr>
+<tr><td><strong>Component controller</strong></td><td>Owns one reusable view component: the behavior around an AppKit control, or the read-write model of a control that edits one stored value — filling it from the store and storing what the user changes.</td><td>The store it mirrors, such as a settings object</td><td>No</td><td><a href="/guide/07-7-component-controllers">7.7</a></td></tr>
 <tr><td><strong>Action controller</strong></td><td>The entry point to its domain's operations and windows.</td><td>Actions, managers, windows, dialogs</td><td>No</td><td><a href="/guide/06-2-action-controllers">6.2</a></td></tr>
 <tr><td><strong>Background controller</strong></td><td>Waits for a timer or an event and makes one call when it comes.</td><td>An action controller or a model function</td><td>No</td><td><a href="/guide/04-background-controllers">4</a></td></tr>
 <tr><td><strong>Action</strong></td><td>One operation with a lifecycle.</td><td>Managers</td><td>Yes</td><td><a href="/guide/06-1-actions">6.1</a></td></tr>
@@ -35,7 +35,7 @@ Every type that coordinates, or that a view shows, has one of these roles. The s
 </table>
 </div>
 
-A menu controller is a component controller whose component is a menu — <a href="/guide/07-5-menus">Chapter 7.5</a>. A flow controller whose flow is an action controller's `async` function is called an <strong>action flow controller</strong>; the name is for the common case, and the rules are the same for every flow controller.
+A menu controller is a component controller whose component is a menu — <a href="/guide/07-10-menus">Chapter 7.10</a>. A flow controller whose flow is an action controller's `async` function is called an <strong>action flow controller</strong>; the name is for the common case, and the rules are the same for every flow controller.
 
 Four rules hold across the roles:
 
@@ -51,7 +51,7 @@ Four rules hold across the roles:
 
 Two things follow for naming and placing a type. <strong>A role word in a name must be true</strong>: no name is fixed for a role, but a `…FlowController` is a flow controller and an `…ActionController` is an action controller. And <strong>a type that does the work itself is not a controller</strong>. One run of work that returns a result is an operation — an action controller's function when it touches the platform, such as opening the browser and waiting for its redirect, and otherwise a model function or an Action.
 
-Everything beyond these rules is a judgment that depends on the scenario, and each role's chapter shows the real scenarios. The worked screens in <a href="/guide/07-7-screen-examples">Chapter 7.7</a> put several roles on one window at a time.
+Everything beyond these rules is a judgment that depends on the scenario, and each role's chapter shows the real scenarios. The worked screens in <a href="/guide/07-12-screen-examples">Chapter 7.12</a> put several roles on one window at a time.
 
 ## Controllers aren't the MVC Controller
 

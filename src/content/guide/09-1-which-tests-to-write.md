@@ -55,8 +55,8 @@ Test what the controller coordinates instead:
 - an Action Controller → the **Action** it dispatches;
 - a view controller → its **View State Controller**, or the value it moved its logic into;
 - a background controller → the **manager function or model behavior** it triggers;
-- a flow controller → the **transitions of the value** it writes, <a href="/guide/07-2-view-state">Chapter 7.2</a>;
-- a component controller → the **rules on the model** it fills, <a href="/guide/07-1-views">Chapter 7.1</a>.
+- a flow controller → the **transitions of the value** it writes, <a href="/guide/07-6-flow-controllers">Chapter 7.6</a>;
+- a component controller → the **rules on the model** it fills, <a href="/guide/07-7-component-controllers">Chapter 7.7</a>.
 
 That only works because an untested controller contains no logic. If something untested holds a decision, the design is wrong, not the test coverage: move the decision into a value. <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> works each of these through in the notebook app.
 
@@ -87,7 +87,7 @@ Previews only protect when someone looks at them. Look through a view's previews
 
 **Running the flow checks the wiring** — what neither tests nor previews reach: each intent arrives at the right method, state finds its way back into the view, the flow moves on, closes or stops when it should, Return submits and Escape cancels and Tab moves in order, the real service answers the way the code expects, and a component stores what the user picks and follows a change made to the stored value somewhere else. The run doesn't need to reach every state; the previews have shown them. Walk the happy path to its end, cancelling while the work runs along with every other way out while it runs — Back, closing the window — and one failure, to see that it's shown and that the flow recovers from it. A failure that's hard to produce by hand, such as a particular server error, is covered by the unit test of the error mapping (<a href="/guide/05-11-errors">Chapter 5.11</a>) and the preview that shows it.
 
-For the sheet that connects a sync account (<a href="/guide/07-7-screen-examples">Chapter 7.7</a>):
+For the sheet that connects a sync account (<a href="/guide/07-6-flow-controllers">Chapter 7.6</a>):
 
 - **Unit tests:** the form's rules — when it's complete, which credentials it sends — and the transitions of the verification value: a second run is refused, an answer after a cancel leaves no error, a cancellation is not a failure. How the sync server's failures map into `SyncError` is tested once, on `SyncError`, not per screen.
 - **Previews:** the form empty, the form complete, verifying, each failure the view words differently.

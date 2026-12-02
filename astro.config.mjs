@@ -17,6 +17,16 @@ export default defineConfig({
   },
   site: 'https://gittower.github.io',
   base,
+  // Old view-chapter URLs from before Chapter 7 was split into one page per
+  // topic (2026-12-02), so outside links and bookmarks keep working. Sources
+  // are base-relative; destinations are not, so they carry the base.
+  redirects: {
+    '/guide/07-2-view-state': `${base}guide/07-4-view-state`,
+    '/guide/07-4-state-observing': `${base}guide/07-8-state-observing`,
+    '/guide/07-5-menus': `${base}guide/07-10-menus`,
+    '/guide/07-6-settings-window': `${base}guide/07-11-settings-window`,
+    '/guide/07-7-screen-examples': `${base}guide/07-12-screen-examples`,
+  },
   markdown: {
     shikiConfig: {
       theme: 'css-variables',

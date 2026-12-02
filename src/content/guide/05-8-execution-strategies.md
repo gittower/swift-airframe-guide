@@ -16,7 +16,7 @@ The runner solves ordering. It does not decide what correct means when the same 
 Only the latest call matters. Cancel the previous execution, and make sure a superseded result can never land.
 
 ```swift
-// UI/Screens/Search/NoteSearchController.swift — a view state controller, Chapter 7.2
+// UI/Screens/Search/NoteSearchController.swift — a view state controller, Chapter 7.5
 @MainActor
 final class NoteSearchController {
     let notebook: Notebook
@@ -36,7 +36,7 @@ final class NoteSearchController {
 }
 ```
 
-The `checkCancellation` immediately before the write is the critical line. If a newer `search` has already cancelled this task, it throws instead of overwriting the replacement's results with stale ones. `NoteDetailStateController.reload()` in <a href="/guide/07-2-view-state">Chapter 7.2</a> is the same strategy with a different payload — a reload for a newly selected note supersedes the one in flight.
+The `checkCancellation` immediately before the write is the critical line. If a newer `search` has already cancelled this task, it throws instead of overwriting the replacement's results with stale ones. `NoteDetailStateController.reload()` in <a href="/guide/07-5-view-state-controllers">Chapter 7.5</a> is the same strategy with a different payload — a reload for a newly selected note supersedes the one in flight.
 
 <strong>Use when</strong> the latest request invalidates the previous ones: search-as-you-type, loading data for a newly selected item, refreshing a view. It is the default strategy for a view state controller. Its analogs elsewhere are SwiftUI's `.task(id:)` and Combine's `switchToLatest`.
 

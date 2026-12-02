@@ -178,7 +178,7 @@ struct PullNotesJob: ActivityDescribing, Hashable {
 }
 ```
 
-The worker only calls `progress.report`. When forwarding a library's own callbacks, preserve their logical order; do not start a separate `Task` per event. A saving count describes progress, not a successful save: the row turns finished only on `.ended(.success)`, which the runner delivers after `finalize` has merged and announced — and on failure the same `.ended` settles the row as failed, without the job doing anything. Views observe the store through the state-observation pattern from <a href="/guide/07-4-state-observing">Chapter 7.4</a>; opening or closing a view does not own the underlying operation.
+The worker only calls `progress.report`. When forwarding a library's own callbacks, preserve their logical order; do not start a separate `Task` per event. A saving count describes progress, not a successful save: the row turns finished only on `.ended(.success)`, which the runner delivers after `finalize` has merged and announced — and on failure the same `.ended` settles the row as failed, without the job doing anything. Views observe the store through the state-observation pattern from <a href="/guide/07-8-state-observing">Chapter 7.8</a>; opening or closing a view does not own the underlying operation.
 
 Progress reporting is main-actor only on purpose. The objects that display progress live on the main actor and nowhere else, so delivering every event there means neither they nor the store need to be thread-safe. The same reasoning puts result handling there: the work comes back to the main actor once, and everything that happens to it — the save, the announcement, the row — happens where its consumers are.
 
