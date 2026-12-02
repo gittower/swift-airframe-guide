@@ -206,6 +206,13 @@ code {
   display: block;
 }
 
+/* SVG text defaults to a black fill rather than currentColor, which leaves
+   labels unreadable in dark mode. Text that sets its own fill (the accent)
+   keeps it. */
+.prose figure.diagram svg text:not([fill]) {
+  fill: currentColor;
+}
+
 .prose figure.diagram figcaption {
   font-size: 0.86rem;
   color: var(--ink-soft);
