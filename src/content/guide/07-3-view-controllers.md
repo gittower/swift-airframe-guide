@@ -16,7 +16,7 @@ A view controller does four jobs — assemble, wire, map, and coordinate — alw
 <tr><td><strong>Assemble</strong></td><td><code>loadView()</code></td><td>Create the root view and every top-level component, and lay them out.</td></tr>
 <tr><td><strong>Wire</strong></td><td><code>loadView()</code>, <code>observeState()</code></td><td>Connect action closures and targets where a component is built; declare every subscription the controller reacts to.</td></tr>
 <tr><td><strong>Map</strong></td><td>A tracked updater</td><td>Push current state into each component — one line per component, nothing more.</td></tr>
-<tr><td><strong>Coordinate</strong></td><td>Action handlers</td><td>Handle a component's outcome and hand off to whatever should happen next — trigger a load, run a flow controller in a task it owns, dispatch an Action — and move values between the screen's state objects, which never know each other.</td></tr>
+<tr><td><strong>Coordinate</strong></td><td>Action handlers</td><td>Receive intents and hand off to whatever should happen next — trigger a load, start a flow controller in a task it doesn't keep, call an action controller — and move values between the screen's state objects, which never know each other. The view controller keeps no task: whoever runs work keeps it and offers the cancel.</td></tr>
 </tbody>
 </table>
 </div>
@@ -125,8 +125,9 @@ final class SyncStatusViewController: NSViewController {
     }
 
     private func syncNow() {
-        // Hands off to coordination — an Action Controller builds and
-        // dispatches a SyncNotebookAction from here.
+        // A gesture that needs no further input: the action controller's
+        // fire-and-forget entry runs the operation and presents what went wrong.
+        SyncActionController.shared.startSync(of: notebook)
     }
 }
 ```
@@ -149,6 +150,8 @@ The guiding principle is that one view controller covers one logical concern —
 </table>
 </div>
 
+One case answers yes to the first three and still gets no view controller: a self-contained control that only edits one stored value and is reused on several screens, such as the default-notebook picker. It is a view, a read-write model and a component controller, which its owner activates with the view — <a href="/guide/07-1-views">Chapter 7.1</a>, built end to end in <a href="/guide/07-7-screen-examples">Chapter 7.7</a>. It becomes a child view controller once it needs another controller's state or values its owner has to pass in.
+
 Embedding is fine the other way — simple, tightly-coupled elements that serve the very same concern as their parent stay inline: a row of filter buttons inside a bottom bar, a label-plus-icon header, visibility that depends only on a mode the view itself already renders. None of those needs its own lifecycle, its own state, or a life outside the parent that hosts it.
 
 The naming threshold makes the call concrete: if a view controller's purpose fits a single short phrase — "sidebar bottom bar," "sync status banner" — it's scoped right. The moment describing it needs an "and," it's covering two concerns and wants to split.
@@ -157,7 +160,7 @@ Take a notebook sidebar with a bottom bar of filter and settings buttons, and a 
 
 Scoped controllers never share a state object. A child reports to its parent with a closure or a delegate, and the parent sets a plain input property on the sibling that needs to know; each child activates its own observation and owns its own state, and the parent never reaches into either. <a href="/guide/07-7-screen-examples">Chapter 7.7</a> works that through as its <em>Parent and child view controllers</em> example.
 
-A well-scoped view controller shows up as a focused `loadView()` — one that reads clearly because it only ever had one concern to assemble. Child-view-controller nesting is how scoped controllers compose into a screen, the same containment idea <a href="/guide/07-1-views">Chapter 7.1</a> covers for view components one level down. And the same instinct that says "two pieces of UI needing different state belong in different view controllers" applies again inside a single controller, to its components: a component that needs its own state and its own lifecycle is a candidate to become its own view component controller, not a widening of the one it's currently attached to.
+A well-scoped view controller shows up as a focused `loadView()` — one that reads clearly because it only ever had one concern to assemble. Child-view-controller nesting is how scoped controllers compose into a screen, the same containment idea <a href="/guide/07-1-views">Chapter 7.1</a> covers for view components one level down. Separate state objects alone don't call for separate view controllers — a view controller holds one state object per writer, and a form plus a running operation are still one concern. Separate concerns do. The same instinct applies again inside a single controller, to its components: a component whose behavior needs its own state and its own lifecycle is a candidate for a component controller of its own, not a widening of the view controller it's currently attached to.
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>

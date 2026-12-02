@@ -172,7 +172,7 @@ The two are independent. A flow controller is watched and watches nothing. A vie
 
 ### When each one fits, and when it doesn't
 
-<strong>`@StateObserving`</strong> goes on a class that does at least one of three things: renders state into views it owns — an AppKit view's properties, or a value assigned to a hosted SwiftUI root view; reacts to a notification or publisher; or reacts to a change of observable state, such as an edit the user made in a bound form. That is typically a view controller, an AppKit view that renders itself, or a controller for a toolbar item or a sidebar section. Leave it off when:
+<strong>`@StateObserving`</strong> goes on a class that does at least one of three things: renders state into views it owns — an AppKit view's properties, or a value assigned to a hosted SwiftUI root view; reacts to a notification or publisher; or reacts to a change of observable state, such as an edit the user made in a bound form. That is typically a view controller, an AppKit view that renders itself, a controller for a toolbar item or a sidebar section, or a component controller — <a href="/guide/07-1-views">Chapter 7.1</a>. A component controller is activated by its owner on the owner's scope, never by itself. Leave it off when:
 
 - <strong>The class is only watched.</strong> Loaders, flow controllers and state objects never get it. A loader does not subscribe to what makes its data stale; its view controller does and calls `reload()`.
 - <strong>The view controller has nothing to react to.</strong> It hosts a SwiftUI view, hands it an `@Observable` object, and receives intents through closures. SwiftUI tracks the object itself; `@StateObserving` with an empty `observeState()` is noise.
@@ -188,7 +188,7 @@ The two are independent. A flow controller is watched and watches nothing. A vie
 - <strong>The value is a large collection or a loaded document</strong>, or several pieces that change independently. Each assignment compares the whole value and re-runs every updater that read it. Use an `@Observable` model.
 - <strong>The state is a domain model, a store or a manager's own state.</strong> Those are never observation-tracked; they post notifications.
 
-<strong>`@Observable`</strong> makes a class whose job is to be state: state the user edits in a SwiftUI view, taken as `@Bindable`, or a loader's model, with `fileprivate(set)` setters and the loader in the same file. Leave it off:
+<strong>`@Observable`</strong> makes a class whose job is to be state: state the user edits in a SwiftUI view, taken as `@Bindable` — including the read-write model a component controller fills — or a loader's model, with `fileprivate(set)` setters and the loader in the same file. Leave it off:
 
 - <strong>A controller.</strong> A controller is never handed to a view. If one of its values must be observed, that value is `@Tracked`.
 - <strong>Domain models, stores, managers</strong> — the exceptions being the flat main-actor settings and app-state objects of <a href="/guide/05-1-the-model">Chapter 5.1</a> — and `NSManagedObject` subclasses, whose accessors the macro cannot rewrite.
@@ -204,6 +204,7 @@ The two are independent. A flow controller is watched and watches nothing. A vie
 <tr><td>View controller that only hands an <code>@Observable</code> to SwiftUI and receives intents</td><td>Nothing</td><td>SwiftUI does the tracking.</td></tr>
 <tr><td>Loader</td><td>Nothing on the class; its model is <code>@Observable</code></td><td>It is watched through its model.</td></tr>
 <tr><td>Flow controller</td><td><code>@Tracked private(set)</code> on its value</td><td>It is watched; it watches nothing.</td></tr>
+<tr><td>Component controller</td><td><code>@StateObserving</code>; its model is <code>@Observable</code></td><td>It watches the store it mirrors and the model it owns.</td></tr>
 <tr><td>Editable form</td><td><code>@Observable</code></td><td>SwiftUI binds to it.</td></tr>
 <tr><td>Read-only value — an activity, a summary</td><td>Nothing; it is a struct</td><td>Its holder makes it observable.</td></tr>
 <tr><td>AppKit view that renders itself from several properties</td><td><code>@StateObserving</code>; <code>@Tracked</code> on its data properties</td><td>It watches its own data and coalesces updates.</td></tr>
@@ -217,6 +218,7 @@ The two are independent. A flow controller is watched and watches nothing. A vie
 
 - `@StateObserving` on a class whose `observeState()` is empty or only forwards to another object.
 - `@StateObserving` on a loader or a flow controller.
+- A component controller that activates itself, or that nobody deactivates.
 - `@Tracked` on a property nobody reads inside a `track` or `observe`.
 - `@Tracked` inside an `@Observable` class.
 - An `@Observable` controller passed to a view.
@@ -326,7 +328,7 @@ One call — `sidebar.activateObservation()` — arms the whole subtree; deactiv
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-A container lists only the children on its own scope. A child that lives on a different scope — a window-lifetime object hanging off a controller that's only active while key/main, say — is driven by its owner directly; a parent with mixed-scope children isn't a container. A view state controller is never a child: it observes nothing, so there is nothing to activate — <a href="/guide/07-2-view-state">Chapter 7.2</a>.
+A container lists only the children on its own scope. A child that lives on a different scope — a window-lifetime object hanging off a controller that's only active while key/main, say — is driven by its owner directly; a parent with mixed-scope children isn't a container. A component controller on the same scope is the typical child. A view state controller or a flow controller never is: it observes nothing, so there is nothing to activate — <a href="/guide/07-2-view-state">Chapter 7.2</a>.
 
 </div>
 

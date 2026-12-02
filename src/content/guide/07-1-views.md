@@ -20,7 +20,7 @@ Use `NSHostingController` when a view controller's entire content is SwiftUI and
 
 ## Four objects, one of them the view
 
-Each meaningful piece of UI that loads its data is four objects. A <strong>view state controller</strong> loads and shapes model data, and writes it into a <strong>view state model</strong> — pure, semantic data. A <strong>view component</strong> renders that model. A <strong>view controller</strong> assembles the components, owns the state pair, observes, and coordinates. The first two are <a href="/guide/07-2-view-state">Chapter 7.2</a>, which also covers the screens where state takes another form — a form the user edits, a small value describing a running operation; the view controller is <a href="/guide/07-3-view-controllers">Chapter 7.3</a>. This subchapter is about the view.
+Each meaningful piece of UI that loads its data is four objects. A <strong>view state controller</strong> loads and shapes model data, and writes it into a <strong>view state model</strong> — pure, semantic data. A <strong>view component</strong> renders that model. A <strong>view controller</strong> assembles the components, owns the state pair, observes, and coordinates. The first two are <a href="/guide/07-2-view-state">Chapter 7.2</a>, which also covers the screens where state takes another form — a read-write model the user edits, a small value a flow controller writes about a running operation; the view controller is <a href="/guide/07-3-view-controllers">Chapter 7.3</a>. This subchapter is about the view, and about the component controller that sometimes stands beside one.
 
 A view's interface has two halves and a private middle: semantic data in, intents out, and the mapping from one to pixels kept inside. It knows nothing about where its data came from or what happens after an intent leaves.
 
@@ -58,11 +58,15 @@ Both a view and its owning controller swap subviews, but for different reasons, 
 
 Rule of thumb: if the controller would have to change what properties it sets or what closures it wires, it's a controller-level swap. If the public interface stays identical, the view handles it alone.
 
-## View component controllers
+## Component controllers
 
-Sometimes the behavior around a <em>single</em> component outgrows the view controller hosting it: a popover button whose menu is generated from current state, a toolbar item whose badge tracks activity, a segmented control with non-trivial mode logic. The component itself must stay dumb — that's the three-layer split — but the coordination has to live somewhere, and folding it into the view controller is how a controller quietly picks up a second concern.
+Sometimes the behavior around a <em>single</em> component outgrows the view controller hosting it. It happens in two forms. The first is an AppKit control whose interaction has logic of its own: a popover button whose menu is generated from current state, a toolbar item whose badge tracks activity, a segmented control with non-trivial mode logic. The second is a control reused on several screens that edits one stored value: a picker for the default notebook, shown in the settings window and in the first-launch setup sheet. Either way the component itself must stay dumb — that's the three-layer split — but the coordination has to live somewhere, and folding it into each view controller is how a controller quietly picks up a second concern, or how three screens end up repeating the same fill-and-store code.
 
-The extraction point is a <strong>view component controller</strong>: a plain `NSObject`, not an `NSViewController`, that owns one component and everything behavioral about it. It builds the component (or attaches to an existing one), acts as its target and delegate, holds whatever state the interaction needs, and reports outcomes to its owner through closures — or dispatches nil-targeted actions through the responder chain, picking up <a href="/guide/06-3-action-validation">Chapter 6.3</a>'s validation for free. The owning view controller just places the component in its layout, pushes inputs in, and reacts:
+The extraction point is a <strong>component controller</strong>: a plain object, not an `NSViewController`, that owns one component and everything behavioral about it.
+
+### Around an AppKit control
+
+In the first form the component controller is an `NSObject`. It builds the component (or attaches to an existing one), acts as its target and delegate, holds whatever state the interaction needs, and reports outcomes to its owner through closures — or dispatches nil-targeted actions through the responder chain, picking up <a href="/guide/06-3-action-validation">Chapter 6.3</a>'s validation for free. The owning view controller just places the component in its layout, pushes inputs in, and reacts:
 
 ```swift
 @StateObserving
@@ -89,7 +93,7 @@ final class TagFilterButtonController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let tags = notebook.map { Tag.all(in: $0) } ?? []
-        menu.items = NSMenuItem.makeTagFilterItems(tags: tags) { [weak self] tag in
+        menu.items = NSMenuItem.tagFilterItems(tags: tags) { [weak self] tag in
             self?.onSelectTag?(tag)
         }
     }
@@ -100,16 +104,27 @@ Note what's absent from the inputs: a manager. A shared instance is never thread
 
 Exposing the component as a property is one of two integration modes: a `make…()` method or a `let` component covers the common case where the controller creates the control, and an `attach(to:)` method covers a control that already exists — a toolbar item the window hands over, say. Either way the owner decides <em>where</em> the component goes; the component controller decides everything about how it behaves.
 
-Not being an `NSViewController` is the point, not a shortcut. There's no view hierarchy to own and no containment lifecycle to participate in, so an `NSViewController` would be ceremony around an object that is really just coordination. What a component controller <em>does</em> share with any other controller is observation: it conforms to `StateObserving` when it reacts to state, its owner activates it on the owner's own scope — or lists it in `childStateObservers` and lets a container do it — exactly as <a href="/guide/07-4-state-observing">Chapter 7.4</a> describes.
+Not being an `NSViewController` is the point, not a shortcut. There's no view hierarchy to own and no containment lifecycle to participate in, so an `NSViewController` would be ceremony around an object that is really just coordination.
+
+The most common specialization is the menu controller — a component controller whose component is a menu (or a button-plus-menu pair) — which gets its own treatment in <a href="/guide/07-5-menus">Chapter 7.5</a>.
+
+### Over a stored value
+
+In the second form the component is a SwiftUI view over a read-write `@Observable` model, and the component controller owns that model: it fills it from where the value is stored, notices when the stored value changes somewhere else, and stores what the user picks. Its `observeState()` subscribes to the stored value, seeds the model, and then observes the model — the user stays the model's writer, and the controller only brings in what is stored. The view takes the model as `@Bindable` and never sees the controller; picking a value is a write through the binding, not an intent. <a href="/guide/07-7-screen-examples">Chapter 7.7</a> builds the default-notebook picker this way end to end, and <a href="/guide/07-6-settings-window">Chapter 7.6</a> gives every settings section that derives anything the same shape.
+
+### What holds for both
+
+- <strong>Its owner activates it with the view.</strong> It conforms to `StateObserving` because it reacts to state, and its owner activates it on the owner's own scope — or lists it in `childStateObservers` and lets a container do it, exactly as <a href="/guide/07-4-state-observing">Chapter 7.4</a> describes. It never activates itself, so it never reacts while its component is off screen.
+- <strong>It is never handed to a view.</strong> The owner places the AppKit control it built, or passes the model it fills to the SwiftUI view.
+- <strong>It is self-contained.</strong> It knows its component and the store or context behind it, nothing else. Owner-specific context it needs — the notebook above — is a plain input; once it needs another controller's state, it is a child view controller.
+- <strong>It decides nothing, and gets no tests.</strong> A rule about what is offered or selected goes on the model, or on a model-layer query, and is tested there.
 
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-A view component controller owns exactly one component and the behavior around it. The moment it starts assembling several components into a layout, it's becoming a view controller; the moment other objects start reading state off it, that state wants to be a view state model with a controller writing it. Both are signs to promote, not to grow.
+A component controller owns exactly one component and the behavior around it. The moment it starts assembling several components into a layout, it's becoming a view controller; the moment other objects start reading state off it, that state wants to be a view state model with a controller writing it. Both are signs to promote, not to grow.
 
 </div>
-
-The most common specialization is the menu controller — a component controller whose component is a menu (or a button-plus-menu pair) — which gets its own treatment in <a href="/guide/07-5-menus">Chapter 7.5</a>.
 
 ## Hosting SwiftUI: three ways in
 
@@ -146,15 +161,15 @@ For a small `Equatable` value — an activity, a status, a few flags — the vie
 ```swift
 struct SyncAccountFormView: View {
     @Bindable var form: SyncAccountForm
-    var verification: SyncAccountVerification   // a plain value
+    var connection: SyncAccountConnection   // a plain value
     // …
 }
 
 // In the view controller's observeState()
-observations.track { [weak self] in self?.updateVerification() }
+observations.track { [weak self] in self?.updateConnection() }
 
-private func updateVerification() {
-    hostingView.rootView.verification = verificationController.verification
+private func updateConnection() {
+    hostingView.rootView.connection = connectionController.connection
 }
 ```
 
@@ -162,7 +177,7 @@ SwiftUI treats the assignment as an update of the same view, so focus and field 
 
 ### An `@Observable` object the user edits — two-way state
 
-Text fields, toggles, pickers and selection bind to an `@Observable` object: `@Bindable var form` and `$form.server`. The user is its writer. When the view controller must react to an edit, it observes the object — `observations.observe({ read }, perform:)` from <a href="/guide/07-4-state-observing">Chapter 7.4</a>; the view does not report edits through closures. The one binding that bypasses a screen-owned object is a `Toggle` on a flat settings object, which is its own manager — <a href="/guide/02-4-settings">Chapter 2.4</a>.
+Text fields, toggles, pickers and selection bind to an `@Observable` object: `@Bindable var form` and `$form.server`. The user is its writer. When the view controller must react to an edit, it observes the object — `observations.observe({ read }, perform:)` from <a href="/guide/07-4-state-observing">Chapter 7.4</a>; the view does not report edits through closures. A reusable control over a stored value brings a component controller, which observes its own model and stores the edit — <em>Component controllers</em>, above. The one binding that bypasses a screen-owned object is a `Toggle` on a flat settings object, which is its own manager — <a href="/guide/02-4-settings">Chapter 2.4</a>.
 
 ### The failure mode, and the anti-pattern that hides it
 

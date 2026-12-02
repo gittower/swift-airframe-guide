@@ -9,11 +9,11 @@ A menu isn't a special case bolted onto the architecture — it's the mutate pat
 
 ## Menus as an action-driven view concern
 
-Menu items are built through `make…()` factory methods in an `NSMenuItem` extension, so the same item can be assembled identically wherever it's needed. A dedicated <strong>menu controller</strong> — a view component controller from <a href="/guide/07-1-views">Chapter 7.1</a>, specialized for menus — owns a menu's lifecycle: it's the menu's `NSMenuDelegate` and rebuilds the item list on demand, reading whatever state the owning view controller has pushed into it. When the menu is tied to a pop-up or popover button, the menu controller manages the button and its menu together — the two are one component.
+Menu items are built through static factory methods in an `NSMenuItem` extension, so the same item can be assembled identically wherever it's needed. They're named like AppKit's own `NSMenuItem.separator()` — `deleteItem(for:)`, not `makeDeleteItem(for:)` — because a static member declared on the type it returns needs no `make` prefix; a method on another type that creates a menu keeps it, like a menu provider's `makeContextMenu()`. The same goes for item lists (`NSMenuItem.<description>Items(…)`) and whole menus (`NSMenu.<description>Menu(…)`). A dedicated <strong>menu controller</strong> — a component controller from <a href="/guide/07-1-views">Chapter 7.1</a>, specialized for menus — owns a menu's lifecycle: it's the menu's `NSMenuDelegate` and rebuilds the item list on demand, reading whatever state the owning view controller has pushed into it. When the menu is tied to a pop-up or popover button, the menu controller manages the button and its menu together — the two are one component.
 
 ```swift
 extension NSMenuItem {
-    static func makeDeleteItem(for notebook: Notebook) -> NSMenuItem {
+    static func deleteItem(for notebook: Notebook) -> NSMenuItem {
         let item = NSMenuItem(title: "Delete \"\(notebook.title)\"",
                               action: #selector(deleteNotebook(_:)), keyEquivalent: "")
         item.representedObject = notebook
@@ -28,7 +28,7 @@ final class NotebookMenuController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         guard let notebook = selectedNotebook else { return }
-        menu.items = [.makeDeleteItem(for: notebook), .makeSyncItem(for: notebook)]
+        menu.items = [.deleteItem(for: notebook), .syncItem(for: notebook)]
     }
 }
 ```

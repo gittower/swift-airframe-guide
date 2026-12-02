@@ -60,7 +60,7 @@ The sidebar never calls into the detail controller. It fires a closure; the pare
 
 ## Where navigation sits relative to controllers and actions
 
-Navigation state is consumed no differently from any other state in this guide — render it in a tracked updater, react to input changes via `observations.observe`. Swapping in the right child view controller for the current selection is the controller-level swap from <a href="/guide/07-1-views">Chapter 7.1</a>, not a special navigation mechanism. An Action is free to change the selection as one step of its own work — creating a notebook and then selecting it is a natural final step of `CreateNotebookAction.main()` — but the navigation state itself is not an Action and has no lifecycle of its own; it's ordinary scoped state, owned by whichever controller is the parent for this part of the screen.
+Navigation state is consumed no differently from any other state in this guide — render it in a tracked updater, react to input changes via `observations.observe`. Swapping in the right child view controller for the current selection is the controller-level swap from <a href="/guide/07-1-views">Chapter 7.1</a>, not a special navigation mechanism. Changing the selection can follow an operation — selecting the notebook `CreateNotebookAction` just created is follow-up work the action controller's `async` function does once the Action has ended (<a href="/guide/06-2-action-controllers">Chapter 6.2</a>), since an Action never reaches into the UI — but the navigation state itself is not an Action and has no lifecycle of its own; it's ordinary scoped state, owned by whichever controller is the parent for this part of the screen.
 
 <div class="rule">
 <span class="rule-label">The rule</span>

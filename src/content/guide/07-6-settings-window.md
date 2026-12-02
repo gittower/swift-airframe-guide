@@ -17,15 +17,16 @@ The window is the System Settings shape: a row of toolbar tabs, one pane per tab
 <tbody>
 <tr><td><strong>SettingsWindowController</strong></td><td><code>NSWindowController</code>, shared</td><td>Owns the one settings window. Shows it, optionally on a given tab.</td></tr>
 <tr><td><strong>SettingsTabViewController</strong></td><td><code>NSTabViewController</code>, toolbar style</td><td>One tab per pane. Hosts each pane's SwiftUI Screen, holds every pane to one size.</td></tr>
-<tr><td><strong>&lt;Pane&gt;SettingsScreen</strong></td><td>SwiftUI <code>Screen</code></td><td>The pane's root. Owns one controller per section and stacks the section views. Plays the view-controller role for the pane.</td></tr>
-<tr><td><strong>&lt;Section&gt;SectionView</strong></td><td>SwiftUI <code>View</code></td><td>Renders one section from a plain content value; emits every edit as an action. Previewable with a literal.</td></tr>
-<tr><td><strong>&lt;Section&gt;SectionController</strong></td><td><code>@MainActor</code> class</td><td>Shapes the section's content from the settings objects and applies the section's actions to them.</td></tr>
+<tr><td><strong>&lt;Pane&gt;SettingsScreen</strong></td><td>SwiftUI <code>Screen</code></td><td>The pane's root. Owns one controller per section, passes each controller's model to its section view, and activates the controllers while the pane is on screen. Plays the view-controller role for the pane.</td></tr>
+<tr><td><strong>&lt;Section&gt;SectionView</strong></td><td>SwiftUI <code>View</code></td><td>Renders one section from its read-write model and binds its controls to it. Previewable with a model built from literals.</td></tr>
+<tr><td><strong>The section's model</strong>, e.g. <code>SyncSchedule</code></td><td><code>@MainActor @Observable</code> class</td><td>What the section offers and what the user chose, with the rules that tie the two together.</td></tr>
+<tr><td><strong>&lt;Section&gt;SectionController</strong></td><td><code>@StateObserving @MainActor</code> class — a component controller</td><td>Owns the section's model, fills it from the settings object, and stores what the user changes. Keeps no other state.</td></tr>
 <tr><td><strong>Settings objects</strong></td><td><code>@MainActor</code> class on <code>@UserDefault</code>, from <a href="/guide/02-4-settings">2.4</a></td><td>The model. The only thing any section controller writes.</td></tr>
 </tbody>
 </table>
 </div>
 
-The notebook app's window has two panes. <strong>General</strong> holds an Editor section (font size, line numbers — the `EditorSettings` object from Chapter 2.4) and a Sync section (whether to sync automatically, and how often). <strong>Appearance</strong> holds a single section choosing between automatic, light and dark. Two panes, three sections, two of the three shapes a section can take.
+The notebook app's window has two panes. <strong>General</strong> holds an Editor section (font size, line numbers — the `EditorSettings` object from Chapter 2.4), a New Notes section (the notebook new notes go into), and a Sync section (whether to sync automatically, and how often). <strong>Appearance</strong> holds a single section choosing between automatic, light and dark. Two panes, four sections, and every shape a section can take.
 
 ## The window and its tabs
 
@@ -150,15 +151,16 @@ Two sizing facts cost most first implementations an afternoon, and both are in t
 
 ## A pane is a Screen of sections
 
-A pane's root is a SwiftUI <strong>Screen</strong> in <a href="/guide/07-1-views">Chapter 7.1</a>'s naming: it owns the controllers, hands each view what it renders, and routes each view's intents back — the view-controller role, in the only place this guide lets SwiftUI play it, because a pane has no AppKit chrome of its own to coordinate. The Screen is a thin composition root and nothing else:
+A pane's root is a SwiftUI <strong>Screen</strong> in <a href="/guide/07-1-views">Chapter 7.1</a>'s naming: it owns the controllers, hands each view its model, and receives intents — the view-controller role, in the only place this guide lets SwiftUI play it, because a pane has no AppKit chrome of its own to coordinate. The Screen is a thin composition root and nothing else:
 
 ```swift
 // UI/Screens/Settings/General/GeneralSettingsScreen.swift
 
 /// The root of the General pane. Owns one controller per section, hands each section
-/// view its content, and forwards each section's actions to the matching controller.
-/// Sections stay dumb and self-contained; this Screen is the only place they're wired.
+/// view the model its controller fills, and activates the controllers while the pane
+/// is on screen. Sections stay self-contained; this Screen is the only place they're wired.
 struct GeneralSettingsScreen: View {
+    @State private var defaultNotebook = DefaultNotebookSelectionController()
     @State private var sync = SyncSectionController()
 
     var body: some View {
@@ -166,17 +168,48 @@ struct GeneralSettingsScreen: View {
             EditorSectionView()
             Divider()
                 .padding(.horizontal, 20)
-            SyncSectionView(content: sync.content, perform: sync.handle)
+            NewNotesSectionView(selection: defaultNotebook.selection)
+            Divider()
+                .padding(.horizontal, 20)
+            SyncSectionView(schedule: sync.schedule)
+        }
+        .onAppear {
+            defaultNotebook.activateObservation()
+            sync.activateObservation()
+        }
+        .onDisappear {
+            defaultNotebook.deactivateObservation()
+            sync.deactivateObservation()
         }
     }
 }
 ```
 
-Two sections, wired two different ways, and the difference is the subject of the next two sections of this chapter. As the pane grows it gains more lines here — one section view and, where needed, one controller each — and the Screen stays a list.
+The Screen does three things per section that has a controller: it creates the controller, passes the controller's model to the section view, and activates the controller while the pane is on screen. It writes no code for loading or storing a setting. While a controller is active, a change to its setting — from this section, another window, a script — refills the model, and the view re-renders because it reads the model. A pane that is not on screen observes nothing; its controllers fill their models again when it appears. As the pane grows it gains one section view and, where needed, one controller each, and the Screen stays a list.
+
+Three sections, wired three ways. The Editor section binds straight to its settings object. The New Notes section is the reusable default-notebook picker from <a href="/guide/07-7-screen-examples">Chapter 7.7</a>, dropped into the form — its controller is the same `DefaultNotebookSelectionController` the first-launch setup sheet owns:
+
+```swift
+// UI/Screens/Settings/General/NewNotesSectionView.swift
+
+struct NewNotesSectionView: View {
+    @Bindable var selection: NotebookSelection
+
+    var body: some View {
+        SettingsForm {
+            SettingsRow(label: "New notes go to") {
+                NotebookPicker(selection: selection)
+            }
+        }
+    }
+}
+```
+
+The Sync section is used only here, but derives what it offers from its settings, so it gets a model and a controller of its own. The next sections take the first and the last in turn.
 
 ## A section that binds directly
 
-The Editor section is the `EditorSettings` object from <a href="/guide/02-4-settings">Chapter 2.4</a>, edited in place. Every control maps one-to-one onto a property of the settings object; nothing is derived, filtered, or validated; writing the property <em>is</em> the whole effect. That is the one exception <a href="/guide/07-2-view-state">Chapter 7.2</a> grants to the model-and-closures rule — a flat settings object is its own manager, so there is no controller to go around — and the section reads the shared settings object and binds to it:
+The Editor section is the `EditorSettings` object from <a href="/guide/02-4-settings">Chapter 2.4</a>, edited in place. Every control maps one-to-one onto a property of the settings object; nothing is derived, filtered, or validated; writing the property <em>is</em> the whole effect. That is the one exception <a href="/guide/07-2-view-state">Chapter 7.2</a> grants to the state-and-closures rule — a flat settings object is its own manager, so there is no controller to go around — and the section reads the shared settings object and binds to it:
 
 ```swift
 // UI/Screens/Settings/General/EditorSectionView.swift
@@ -209,94 +242,110 @@ Reactivity is free: the properties are read inside `body`, each `@UserDefault` p
 
 The Sync section has one wrinkle: the interval picker is only meaningful while automatic sync is on. That's a value <em>derived</em> from a setting, not a setting — and per <a href="/guide/05-7-model-shapes">Chapter 5.7</a>, the moment a screen derives, combines, or filters what a settings object holds, it has graduated to needing its own display object like everything else. A section that also validates a selection, computes the list of options offered, or triggers an effect beyond the write itself graduates for the same reason.
 
-The section becomes four types in two files: what the view renders, what the view can ask for, the controller that connects both to the settings object, and the view.
+The section becomes three types: a read-write model that holds what the section offers and what the user chose, the controller that connects it to the settings object, and the view. The controller is a component controller from <a href="/guide/07-2-view-state">Chapter 7.2</a> — the same shape as the default-notebook picker's, in front of a section instead of a reusable control.
+
+```swift
+// UI/Screens/Settings/General/SyncSchedule.swift
+
+/// What the Sync section offers and what the user chose. Constructable in any
+/// state — no settings object needed.
+@Observable @MainActor
+final class SyncSchedule {
+    var syncsAutomatically: Bool
+    var interval: SyncInterval
+    let intervals = SyncInterval.allCases
+
+    /// The interval only means something while automatic sync is on.
+    var canEditInterval: Bool { syncsAutomatically }
+
+    init(syncsAutomatically: Bool = false, interval: SyncInterval = .fifteenMinutes) {
+        self.syncsAutomatically = syncsAutomatically
+        self.interval = interval
+    }
+
+    func reset(syncsAutomatically: Bool, interval: SyncInterval) {
+        self.syncsAutomatically = syncsAutomatically
+        self.interval = interval
+    }
+}
+```
 
 ```swift
 // UI/Screens/Settings/General/SyncSectionController.swift
 
-/// What the Sync section renders. Pure data, constructable in any state.
-struct SyncSectionContent: Equatable {
-    var syncsAutomatically: Bool
-    var interval: SyncInterval
-    var intervals: [SyncInterval]
-    var canEditInterval: Bool
-}
-
-/// What the Sync section can ask for. The view never writes a setting itself — it
-/// sends one of these to `perform`, and the controller makes the change.
-enum SyncSectionAction: Equatable {
-    case setSyncsAutomatically(Bool)
-    case selectInterval(SyncInterval)
-}
-
-/// Shapes the section's content from the settings object, and applies the section's
-/// actions to it. Reaches the shared settings object directly, like any controller
-/// in Chapter 2.5 — nothing is injected.
-@MainActor
+/// Fills the section's model from the settings object and stores what the user changes.
+/// Reaches the shared settings object directly, like any controller in Chapter 2.5 —
+/// nothing is injected.
+@StateObserving @MainActor
 final class SyncSectionController {
+    let schedule = SyncSchedule()
 
-    var content: SyncSectionContent {
-        let settings = SyncSettings.shared
-        return SyncSectionContent(
-            syncsAutomatically: settings.syncsAutomatically,
-            interval: settings.interval,
-            intervals: SyncInterval.allCases,
-            canEditInterval: settings.syncsAutomatically
+    func observeState() {
+        // SUBSCRIBE — either setting changed, from anywhere.
+        observations.observe({ SyncSettings.shared.syncsAutomatically }, perform: { [weak self] in
+            self?.reload()
+        })
+        observations.observe({ SyncSettings.shared.interval }, perform: { [weak self] in
+            self?.reload()
+        })
+        // SEED
+        reload()
+        // STORE — what the user changes.
+        observations.observe({ [weak self] in self?.schedule.syncsAutomatically }, perform: { [weak self] in
+            self?.save()
+        })
+        observations.observe({ [weak self] in self?.schedule.interval }, perform: { [weak self] in
+            self?.save()
+        })
+    }
+
+    private func reload() {
+        schedule.reset(
+            syncsAutomatically: SyncSettings.shared.syncsAutomatically,
+            interval: SyncSettings.shared.interval
         )
     }
 
-    func handle(_ action: SyncSectionAction) {
-        switch action {
-        case .setSyncsAutomatically(let enabled):
-            SyncSettings.shared.syncsAutomatically = enabled
-        case .selectInterval(let interval):
-            SyncSettings.shared.interval = interval
+    private func save() {
+        let settings = SyncSettings.shared
+        if schedule.syncsAutomatically != settings.syncsAutomatically {
+            settings.syncsAutomatically = schedule.syncsAutomatically
+        }
+        if schedule.interval != settings.interval {
+            settings.interval = schedule.interval
         }
     }
 }
 ```
 
-`content` is computed, not stored, and the controller is not `@Observable` — deliberately. Every property of the settings object it reads is tracked by its `@UserDefault` wrapper, and the Screen reads `sync.content` inside its own `body`, so every setting the computation touches is tracked right there. A write from `handle`, from another window, or from outside the app re-renders the section with no seeding, no copies, and no subscription to keep current. That is what tracked settings properties buy; a controller in front of a settings store whose reads <em>aren't</em> tracked would have to seed private copies from it, make itself `@Observable` so mutating them re-renders, and subscribe to every key so it still saw changes made anywhere else.
+The controller subscribes to the settings, fills the model, and then observes the model. That order matters: `observe({ read }, perform:)` doesn't fire for the value it starts with, so filling the model stores nothing. `save()` skips a value that is already stored, which ends the chain a reload would otherwise start — the reload changes the model, and the change runs `save()`. The closures that read the model capture `self` weakly, because the model keeps a pending observation until its next change and the controller owns the model.
 
-This is <a href="/guide/07-2-view-state">Chapter 7.2</a>'s pair with its model collapsed to a value: `SyncSectionController` is the writer, `SyncSectionContent` is the state, and the view never sees the controller. The one difference from a state controller in an AppKit screen is that there is nothing to load, so the controller carries no `Task`. If a section ever needs one — an options list fetched from a server, say — it grows into a full state controller writing an `@Observable` model, and the Screen hands that model down by reference instead. The view is the same either way:
+The controller is not `@Observable`, keeps no copy of a setting besides the model the view edits, and is never handed to the view. It decides nothing: when the interval can be edited is the model's rule, and so is anything else about what the section offers or selects. There is nothing to load asynchronously, so it carries no `Task`. A section whose options take time to load — a list fetched from the sync server, say — gets a loader for them next to it, and the Screen passes the loaded options and the model to the view as two objects.
 
 ```swift
 // UI/Screens/Settings/General/SyncSectionView.swift
 
-/// The Sync section: the automatic-sync toggle and the interval picker.
-///
-/// A dumb view — it renders a `SyncSectionContent` and routes every interaction back
-/// through `perform`. It owns no model, so every state is one literal away in a preview.
+/// The Sync section: the automatic-sync toggle and the interval picker. Owns nothing,
+/// so every state is one model away in a preview.
 struct SyncSectionView: View {
-    let content: SyncSectionContent
-    let perform: (SyncSectionAction) -> Void
+    @Bindable var schedule: SyncSchedule
 
     var body: some View {
         SettingsForm {
             SettingsRow {
-                Toggle("Sync automatically", isOn: syncsAutomatically)
+                Toggle("Sync automatically", isOn: $schedule.syncsAutomatically)
             }
             SettingsRow(label: "Every") {
-                Picker("", selection: interval) {
-                    ForEach(content.intervals, id: \.self) { interval in
+                Picker("", selection: $schedule.interval) {
+                    ForEach(schedule.intervals, id: \.self) { interval in
                         Text(title(for: interval)).tag(interval)
                     }
                 }
                 .labelsHidden()
                 .fixedSize()
-                .disabled(!content.canEditInterval)
+                .disabled(!schedule.canEditInterval)
             }
         }
-    }
-
-    // Bindings turn a control's edit into an action; every read comes from `content`.
-
-    private var syncsAutomatically: Binding<Bool> {
-        Binding(get: { content.syncsAutomatically }, set: { perform(.setSyncsAutomatically($0)) })
-    }
-
-    private var interval: Binding<SyncInterval> {
-        Binding(get: { content.interval }, set: { perform(.selectInterval($0)) })
     }
 
     // Presentation — the interval → string mapping lives here, nowhere else.
@@ -310,34 +359,22 @@ struct SyncSectionView: View {
 }
 
 #Preview("Automatic sync on") {
-    SyncSectionView(
-        content: SyncSectionContent(
-            syncsAutomatically: true, interval: .fifteenMinutes,
-            intervals: SyncInterval.allCases, canEditInterval: true
-        ),
-        perform: { _ in }
-    )
-    .frame(width: 680)
+    SyncSectionView(schedule: SyncSchedule(syncsAutomatically: true, interval: .fifteenMinutes))
+        .frame(width: 680)
 }
 
 #Preview("Automatic sync off") {
-    SyncSectionView(
-        content: SyncSectionContent(
-            syncsAutomatically: false, interval: .fifteenMinutes,
-            intervals: SyncInterval.allCases, canEditInterval: false
-        ),
-        perform: { _ in }
-    )
-    .frame(width: 680)
+    SyncSectionView(schedule: SyncSchedule(syncsAutomatically: false, interval: .fifteenMinutes))
+        .frame(width: 680)
 }
 ```
 
-A `Binding` is how a SwiftUI control edits something, and a dumb view has nothing to edit — so each binding's getter reads `content` and its setter emits an action. The view's interface is still exactly two things: a value in, one closure out. One `perform` closure taking an enum, rather than one closure per control, keeps that interface the same size however many controls the section grows, and gives a test a single seam to assert on: "toggling this control emits `.setSyncsAutomatically(false)`."
+The view reports no edit. Flipping the toggle or picking an interval is a write to the model through a binding, and the controller stores it: an edit is not an intent, <a href="/guide/07-2-view-state">Chapter 7.2</a>. A section with a button that asks for something to be done — "Sync Now" — reports that through a closure, and the Screen decides what it means.
 
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-A section binds straight to a settings object only when every control is a flat property of it and writing the property is the whole effect. The moment a control's state is <em>derived</em> from a setting, a selection needs validating or falling back, the options offered are computed, or the write has to trigger something beyond itself, the section gets a controller — and the view goes back to taking content and a `perform` closure, and nothing else.
+A section binds straight to a settings object only when every control is a flat property of it and writing the property is the whole effect. The moment a control's state is <em>derived</em> from a setting, a selection needs validating or falling back, the options offered are computed, or the write has to trigger something beyond itself, the section gets a read-write model and a component controller — and the view goes back to taking state and closures, and nothing else. In practice a pane with more than one flat toggle already reads better with the controller shape, because every section then has the same interface.
 
 </div>
 
@@ -348,26 +385,37 @@ The Appearance pane's one section chooses between automatic, light and dark. Sel
 ```swift
 // UI/Screens/Settings/Appearance/AppearanceSectionController.swift
 
-struct AppearanceSectionContent: Equatable {
-    var modes: [AppearanceMode]
+@Observable @MainActor
+final class AppearanceChoice {
+    let modes = AppearanceMode.allCases
     var selected: AppearanceMode
+
+    init(selected: AppearanceMode = .automatic) {
+        self.selected = selected
+    }
 }
 
-enum AppearanceSectionAction: Equatable {
-    case select(AppearanceMode)
-}
-
-@MainActor
+@StateObserving @MainActor
 final class AppearanceSectionController {
-    var content: AppearanceSectionContent {
-        AppearanceSectionContent(modes: AppearanceMode.allCases, selected: AppearanceSettings.shared.mode)
+    let choice = AppearanceChoice()
+
+    func observeState() {
+        observations.observe({ AppearanceSettings.shared.mode }, perform: { [weak self] in
+            self?.reload()
+        })
+        reload()
+        observations.observe({ [weak self] in self?.choice.selected }, perform: { [weak self] in
+            self?.save()
+        })
     }
 
-    func handle(_ action: AppearanceSectionAction) {
-        switch action {
-        case .select(let mode):
-            AppearanceSettings.shared.mode = mode
-        }
+    private func reload() {
+        choice.selected = AppearanceSettings.shared.mode
+    }
+
+    private func save() {
+        guard choice.selected != AppearanceSettings.shared.mode else { return }
+        AppearanceSettings.shared.mode = choice.selected
     }
 }
 ```
@@ -548,7 +596,7 @@ The `.top(padding:)` alignment exists for the Appearance section: its control is
 
 ## Where it lives, and how it's tested
 
-The settings <em>objects</em> are model — `App/Settings/` in <a href="/guide/01-1-project-layout">Chapter 1.1</a>'s tree, next to the app environment they belong to. Everything in this chapter is one screen, and lives with it:
+The settings <em>objects</em> are model — `App/Settings/` in <a href="/guide/01-1-project-layout">Chapter 1.1</a>'s tree, next to the app environment they belong to. Everything in this chapter is one screen, and lives with it — except the default-notebook picker, which serves several screens and lives with the shared UI:
 
 ```
 UI/Screens/Settings/
@@ -558,19 +606,26 @@ UI/Screens/Settings/
 ├── General/
 │   ├── GeneralSettingsScreen.swift
 │   ├── EditorSectionView.swift
-│   ├── SyncSectionController.swift      SyncSectionContent, SyncSectionAction, SyncSectionController
+│   ├── NewNotesSectionView.swift
+│   ├── SyncSchedule.swift
+│   ├── SyncSectionController.swift
 │   └── SyncSectionView.swift
 └── Appearance/
     ├── AppearanceSettingsScreen.swift
-    ├── AppearanceSectionController.swift
+    ├── AppearanceSectionController.swift   AppearanceChoice, AppearanceSectionController
     └── AppearanceSectionView.swift
+
+UI/Shared/NotebookPicker/
+├── NotebookSelection.swift              NotebookOption, NotebookSelection
+├── NotebookPicker.swift
+└── DefaultNotebookSelectionController.swift
 ```
 
-Naming follows what the user sees: the pane is named after its tab, the section after its heading, and each section's four types share the section's name with a `Content`, `Action`, `Controller`, or `View` suffix — never `Settings`, which is the model's word. `SyncSettings` is the object in `App/Settings/`; `SyncSection…` is the UI that edits it.
+Naming follows what the user sees: the pane is named after its tab, the section after its heading, and a section's controller and view share the section's name with a `Controller` or `View` suffix — never `Settings`, which is the model's word. `SyncSettings` is the object in `App/Settings/`; `SyncSection…` is the UI that edits it. The section's read-write model is named for what it represents — `SyncSchedule`, `AppearanceChoice` — like any other state object in <a href="/guide/07-2-view-state">Chapter 7.2</a>. A control that is also used outside the settings window is named for what it edits and lives with the shared UI, not in the pane's folder.
 
-Testing splits the same way. The settings objects are tested as models — <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> — against the isolated `UserDefaults` suite that <a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>'s test base class installs. A section controller is tested like any view state controller, on the content it produces: construct it, call `handle`, and assert on `content` — `handle(.setSyncsAutomatically(false))` leaves `content.canEditInterval` false. The views are covered by their previews, one per state, and are not unit-tested; the window and tab controllers are wiring, and aren't either.
+Testing splits the same way. The settings objects are tested as models — <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> — against the isolated `UserDefaults` suite that <a href="/guide/09-5-inside-a-test-class">Chapter 9.5</a>'s `.isolatedDefaults` trait installs. A section's model is tested on the rules it carries, constructed directly — `SyncSchedule(syncsAutomatically: false)` can't edit its interval; a model that only holds values has no rules and gets no test. A section controller is not tested: it connects the settings object to the model and decides nothing. The views are covered by their previews, one per state, and are not unit-tested; the window and tab controllers are wiring, and aren't either. That a section stores what the user picks, and follows a change made elsewhere, is checked by hand in the running app.
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-Opening the window on a given pane from a URL is one use of the navigation stack in <a href="/guide/08-navigation">Chapter 8</a>. Testing the settings objects and section controllers built here is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>. The recurring shapes of every other screen — derived values, a form with an async submit, a long-running operation — are next: <a href="/guide/07-7-screen-examples">Chapter 7.7</a>.
+Opening the window on a given pane from a URL is one use of the navigation stack in <a href="/guide/08-navigation">Chapter 8</a>. Testing the settings objects and section models built here is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>. The recurring shapes of every other screen — derived values, a form with an async submit, a long-running operation, and the reusable default-notebook picker the New Notes section borrows — are next: <a href="/guide/07-7-screen-examples">Chapter 7.7</a>.
 </div>

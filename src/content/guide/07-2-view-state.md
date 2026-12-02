@@ -38,14 +38,16 @@ One object per writer. A state object never has two writers and never holds a re
 
 ## Kinds of state
 
+A state object the view gets is a <strong>view state model</strong>. It is <strong>read-write</strong> when the user edits it and <strong>read-only</strong> when the view only shows it; who writes it decides which.
+
 <div class="table-wrap">
 <table>
 <thead><tr><th>Kind</th><th>Who writes it</th><th>What holds it</th><th>How it reaches the view</th></tr></thead>
 <tbody>
 <tr><td><strong>Fixed input</strong></td><td>Nobody, after creation</td><td>A plain <code>let</code> on the view controller or the view</td><td>Passed once.</td></tr>
-<tr><td><strong>State the user edits</strong> — text, toggles, pickers, selection</td><td>The user, through the view</td><td>An <code>@Observable</code> class</td><td>By reference; <code>@Bindable</code> in SwiftUI.</td></tr>
-<tr><td><strong>State the view only reads, small</strong> — an activity, a status, a few flags</td><td>One controller, or the view controller</td><td>A value type that carries its own rules, held by its writer as a <code>@Tracked private(set)</code> property</td><td>The view controller sets it on the view from a tracked updater.</td></tr>
-<tr><td><strong>State the view only reads, large</strong> — collections, loaded documents, several pieces that change independently</td><td>One loader</td><td>An <code>@Observable</code> class with <code>fileprivate(set)</code> setters, in the loader's file</td><td>SwiftUI: by reference, read in <code>body</code>. AppKit: tracked updaters set view properties.</td></tr>
+<tr><td><strong>Read-write: state the user edits</strong> — text, toggles, pickers, selection, a draft</td><td>The user, through the view. A component controller that owns it fills it from the store</td><td>An <code>@Observable</code> class that carries its own rules: is it complete, is it valid, what does it produce</td><td>By reference; <code>@Bindable</code> in SwiftUI.</td></tr>
+<tr><td><strong>Read-only, small</strong> — an activity, a status, a few flags</td><td>One controller, or the view controller</td><td>A value type that carries its own rules, held by its writer as a <code>@Tracked private(set)</code> property</td><td>The view controller sets it on the view from a tracked updater.</td></tr>
+<tr><td><strong>Read-only, large</strong> — collections, loaded documents, several pieces that change independently</td><td>One view state controller</td><td>An <code>@Observable</code> class with <code>fileprivate(set)</code> setters, in the controller's file</td><td>SwiftUI: by reference, read in <code>body</code>. AppKit: tracked updaters set view properties.</td></tr>
 </tbody>
 </table>
 </div>
@@ -55,35 +57,82 @@ Two properties hold for every row:
 - <strong>The view cannot change what it only reads.</strong> A value type set on the view is read-only by nature. An `@Observable` model protects itself with `fileprivate(set)`. A struct held as `private(set)` on its writer cannot be mutated by anyone else, because a mutating call needs the setter.
 - <strong>State is creatable in any state without its writer.</strong> A preview or a test constructs it directly. If a preview needs a controller, the view is holding the wrong object.
 
-State holds semantic values — enums, counts, model values — never display strings, images or colors. A sync status is `.syncing` or `.conflict(count: 3)`, never the string "3 conflicting notes" that a view renders from it. That boundary keeps state testable by asserting cases, not strings, and lets two views present the same state differently.
+State holds semantic values — enums, counts, model values — never display strings, images or colors. A sync status is `.syncing` or `.conflict(count: 3)`, never the string "3 conflicting notes" that a view renders from it. That boundary keeps state testable by asserting cases, not strings, and lets two views present the same state differently. A failure is held as the app's error it arrived as, `any Error`: the error carries its own texts, and the view shows them — <a href="/guide/05-11-errors">Chapter 5.11</a>.
+
+A read-write model may shape its own content for display — a sorted list of its items, whether it can be saved. That is still the model's own rule. A controller is needed only when producing the state takes work, such as loading, or when a reusable control stores its own edits.
 
 <strong>Small or large?</strong> Set values on the view by default. Pass an `@Observable` model by reference when the state is a collection the view lists, when it is large enough that comparing it on every change is wasteful, or when several pieces change independently and each should re-render only what reads it.
 
 ## Kinds of controllers
 
-A controller exists when a piece of state needs work to produce it. It is the read path's coordination object from <a href="/guide/03-the-controller-layer">Chapter 3</a> — the view state controller — and it comes in two kinds. Neither is ever handed to the view.
+A controller exists when a piece of state needs work to produce it, or when a reusable control needs its edits stored. There are three kinds, each a role of its own in <a href="/guide/03-the-controller-layer">Chapter 3</a>. None is ever handed to the view; the view gets the view state model the controller writes.
 
 <div class="table-wrap">
 <table>
-<thead><tr><th></th><th>Loader</th><th>Flow controller</th></tr></thead>
+<thead><tr><th></th><th>View state controller — often named a loader</th><th>Flow controller</th><th>Component controller</th></tr></thead>
 <tbody>
-<tr><td><strong>Does</strong></td><td>Reads from the model layer and shapes the result for one presentation</td><td>Runs one user-started operation through its steps — network, an external tool, several awaits</td></tr>
-<tr><td><strong>Triggered by</strong></td><td><code>reload()</code>, called by the view controller when an input or the model changed</td><td>One <code>async</code> method, called by the view controller when the user asks</td></tr>
-<tr><td><strong>Overlapping calls</strong></td><td>A new reload replaces the running one</td><td>A second run is refused while one runs</td></tr>
-<tr><td><strong>Owns the <code>Task</code></strong></td><td>Yes: <code>reload()</code> cancels the previous task and starts a new one</td><td>No: the method is plain <code>async</code>; the view controller owns the task and cancels it</td></tr>
-<tr><td><strong>Its state</strong></td><td>An <code>@Observable</code> model, or a tracked value if small</td><td>A value type with the steps as mutating transitions</td></tr>
-<tr><td><strong>Result</strong></td><td>Written into its state</td><td>What the view shows goes into its state; what the view controller must act on is the return value</td></tr>
-<tr><td><strong>Tested</strong></td><td>Yes: set inputs, <code>await load()</code>, assert on the state</td><td>No. It only sequences. Every decision is a transition on its state or a function on a model type, and those are tested</td></tr>
-<tr><td><strong>Foundation-only</strong></td><td>Yes</td><td>Yes</td></tr>
+<tr><td><strong>Does</strong></td><td>Reads from the model layer and shapes the result into view state models for one presentation</td><td>Runs one flow the user started, through its steps — an action controller's operation, a network call, an external tool, several awaits</td><td>Owns the read-write model of one reusable control: fills it from where the value is stored, and stores what the user changes</td></tr>
+<tr><td><strong>Triggered by</strong></td><td><code>reload()</code>, called by the view controller when an input or the model changed</td><td>One <code>async</code> method, which the view controller starts in a task it does not keep, when the user asks</td><td>Its own observations: the stored value changed, or the user edited the model</td></tr>
+<tr><td><strong>Overlapping calls</strong></td><td>A new reload replaces the running one</td><td>A second run is refused while one runs</td><td>Do not apply; filling and storing are synchronous</td></tr>
+<tr><td><strong>Keeps the <code>Task</code></strong></td><td>Yes: <code>reload()</code> cancels the previous task and starts a new one</td><td>Yes: the method runs the work in a task the controller keeps, and <code>cancel()</code> cancels it. The view controller keeps no task</td><td>No task. Options that take time to load come from a view state controller</td></tr>
+<tr><td><strong>Its state</strong></td><td>An <code>@Observable</code> model, or a tracked value if small</td><td>A value type with the steps as mutating transitions</td><td>A read-write <code>@Observable</code> model the view binds to</td></tr>
+<tr><td><strong>Result</strong></td><td>Written into its state</td><td>What the view shows goes into its state; what the view controller must act on is the return value. A cancelled run returns like one that did not succeed</td><td>Written into its model and into the store</td></tr>
+<tr><td><strong>Tested</strong></td><td>Yes: set inputs, <code>await load()</code>, assert on the state</td><td>No. It only sequences. Every decision is a transition on its state or a function on a model type, and those are tested</td><td>No. It connects a store to a model. Every rule is on the model, and that is tested</td></tr>
 </tbody>
 </table>
 </div>
 
-Neither kind subscribes to anything. The view controller observes every signal that makes the screen stale and calls the controller — <em>Who observes</em>, below.
+A view state controller and a flow controller subscribe to nothing. The view controller observes every signal that makes the screen stale and calls them — <em>Who observes</em>, below. A component controller observes for itself, and its owner activates it with the view.
 
 A controller that is hard to test because it talks to a network or an external process must not contain decisions. Move each decision into the value it writes — is this a failure the user can answer? does this result belong to the expected account? — and let the controller only call them in order.
 
-A flow controller is not a small Action. It fits an operation that belongs to one window: closing the window stops it, and no other part of the app shows it. The moment other surfaces must see or cancel the operation, or it must outlive the window, it is an Action from <a href="/guide/06-1-actions">Chapter 6.1</a>, observed through its activity — <a href="/guide/05-6-progress-and-activities">Chapter 5.6</a>.
+### What a flow controller does
+
+A flow controller manages one flow for its view controller: it calls what the flow needs, can cancel it, takes the result, and hands it on as state for the view. It gives the view controller three things:
+
+- <strong>The state of the flow</strong> — its value, which says whether the flow runs, how far it is, and how it failed.
+- <strong>The outcome</strong> — the return value of its method.
+- <strong>A way to stop it</strong> — `cancel()`, which cancels the task the controller keeps, with it whatever the flow awaits, and ends the run in the value.
+
+The steps are whatever the flow needs: an action controller's `async` function, a manager function whose answer is used and then gone, an external tool. One rule is fixed: <strong>a step that changes the model is an action controller's `async` function</strong> — <a href="/guide/06-2-action-controllers">Chapter 6.2</a>. A flow controller never builds an Action, dispatches one, or calls a manager to change something. A flow controller whose flow is an action controller's is called an <strong>action flow controller</strong>; the name is for the common case, and the rules are the same.
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Flow</th><th>What the flow controller calls</th></tr></thead>
+<tbody>
+<tr><td>Connecting a sync account from the account form</td><td>The sync action controller's function for connecting — an action flow controller</td></tr>
+<tr><td>Publishing the note on screen</td><td>The note action controller's function for publishing, which hands back the public link</td></tr>
+<tr><td>Checking whether a sync server can be reached</td><td>A manager function whose answer is used and then gone</td></tr>
+<tr><td>Exporting a notebook to a folder</td><td>The manager's export, once per note, reporting progress between them</td></tr>
+<tr><td>Converting a note with an external tool and waiting for it</td><td>The tool</td></tr>
+</tbody>
+</table>
+</div>
+
+It reacts to a result by recording it, in its value and in what its method returns. What follows from the result — closing the window, moving to the next step, asking the user something — is the view controller's. It records a failure as the error it received: the app's error, mapped where it entered the model layer, which neither the flow controller nor its value maps again or turns into a type of its own. A type that does one run of work and returns the result — an OAuth exchange that opens the browser, waits for the redirect and trades the code — is not a flow controller. It keeps no state for a view; it is a step a flow controller awaits.
+
+A flow controller is not tested, and because it may call an action controller it sits above the Foundation/AppKit line. The value it writes is Foundation-only and tested.
+
+### Which shape for work in flight
+
+A view that shows an operation while it runs uses one of two shapes, chosen by whose lifetime the operation has:
+
+- <strong>The operation lives and dies with the view</strong> — a form's submit, a step in a setup sheet. The view controller holds a flow controller, which awaits the action controller's `async` function, keeps the state the view shows and offers `cancel()`. Closing the view stops the operation, and no other surface shows it.
+- <strong>The operation outlives the view, or other surfaces show or cancel it</strong> — a sync that keeps running with its window closed, an import the sidebar shows. The view holds the Action and binds to its `status` — <a href="/guide/06-1-actions">Chapter 6.1</a>, with the running Action listed among the activities of <a href="/guide/05-6-progress-and-activities">Chapter 5.6</a>. That is not view state.
+
+Neither shape asks the action manager for "its" action. The first awaits the function it called; the second holds the Action it was given.
+
+### What a component controller does
+
+A component controller belongs to a control that is used on several screens and edits something stored — a picker for the default notebook, shown in the settings window and in the first-launch setup sheet. Without it, every screen that uses the control repeats the same three things: fill it from the store, notice when the stored value changes, and store what the user picked.
+
+- <strong>It owns the control's read-write model.</strong> It creates the model, fills it from the store, and stores what the user changes. The user stays the model's writer; the controller only brings in what is stored, on activation and when the stored value changed somewhere else.
+- <strong>It observes.</strong> In `observeState()` it declares the stored value it mirrors and its own model. It is the one controller that reacts to an edit, because storing the edit is its whole job.
+- <strong>Its owner activates it with the view</strong>, and it never activates itself — so it never reacts while its view is off screen.
+- <strong>It is self-contained.</strong> It knows its model and where that is stored, nothing else. Once it needs another controller's state, or values its owner has to pass in, it is a child view controller.
+- <strong>It decides nothing and gets no tests.</strong> Which options are offered, and what a stored value that is no longer offered selects, are rules on the model.
+
+A control used on one screen needs none: it is part of that screen's form, and the view controller fills and stores it. A flat toggle that maps one-to-one onto a setting binds to it directly. <a href="/guide/07-7-screen-examples">Chapter 7.7</a> builds the default-notebook picker end to end; <a href="/guide/07-1-views">Chapter 7.1</a> covers the other form a component controller takes, around an AppKit control's behavior.
 
 ## Loaded data: the pair in code
 
@@ -209,11 +258,11 @@ Two previews, no controller, no manager, no running app. The same construction i
 
 ## Who observes
 
-A controller never subscribes and never observes — loader or flow controller alike. It has no `observeState()` and no activation lifecycle; a loader has `reload()`, a flow controller has its one `async` method, and its owner calls them. Every signal that makes the screen stale — the note changing in the model, the window becoming main — is declared in the view controller's `observeState()`, and the handler is one line that reloads the controller concerned.
+A view state controller or a flow controller never subscribes and never observes. It has no `observeState()` and no activation lifecycle; a loader has `reload()`, a flow controller has its one `async` method, and its owner calls them. Every signal that makes the screen stale — the note changing in the model, the window becoming main — is declared in the view controller's `observeState()`, and the handler is one line that reloads the controller concerned.
 
 The alternative is tempting, because a loader knows what it loaded and so seems the natural place to watch for it changing. It costs three things:
 
-- <strong>Two inventories instead of one.</strong> A controller is Foundation-only, so it cannot see the window becoming main. The view controller has to observe that and call `reload()` regardless — and once it does, "what makes this screen reload?" is answered in two files if the controller subscribes as well.
+- <strong>Two inventories instead of one.</strong> A loader is Foundation-only, so it cannot see the window becoming main. The view controller has to observe that and call `reload()` regardless — and once it does, "what makes this screen reload?" is answered in two files if the controller subscribes as well.
 - <strong>No one to route.</strong> A view controller with several controllers needs to say which signal reloads which of them. Controllers that subscribe for themselves each reload on their own, and the owner can neither group them nor leave one out.
 - <strong>A lifecycle with nothing behind it.</strong> A controller that observes has to be activated, deactivated, and listed as its owner's child, for subscriptions that all end in `reload()`. One that doesn't is tested by setting its input, awaiting `load()`, and asserting on `state` — <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
 
@@ -259,7 +308,7 @@ final class NoteListViewController: NSViewController {
 <div class="rule">
 <span class="rule-label">The rule</span>
 
-A controller loads or sequences; it never observes. No `observeState()`, no `@StateObserving`, no subscription of any kind. The view controller owns every observation on the screen and calls the controller.
+A view state controller loads and a flow controller sequences; neither observes. No `observeState()`, no `@StateObserving`, no subscription of any kind. The view controller owns every observation that makes the screen stale and calls them. The one controller that observes is a component controller, and only the stored value it mirrors and the model it owns.
 
 </div>
 
@@ -289,9 +338,11 @@ Below the root view, subviews take plain values. Only the root needs the referen
 
 ```swift
 observations.observe({ [weak self] in self?.form.server }, perform: { [weak self] in
-    self?.verificationController.reset()   // a failure shown for the old server no longer applies
+    self?.connectionController.reset()   // a failure shown for the old server no longer applies
 })
 ```
+
+A component controller does the same for the model it owns: it observes the model and stores the edit.
 
 
 <div class="rule">
@@ -309,28 +360,45 @@ One object per writer means some rules span two of them. Where such a rule lives
 
   ```swift
   private var canSubmit: Bool {
-      form.isComplete && !verification.isRunning
+      form.isComplete && !connection.isRunning
   }
   ```
 
 - <strong>With real logic worth testing</strong>, it is a function on one of the objects that takes the other's value as an argument.
-- <strong>Moving values between objects</strong> is the view controller's job. It reads from one and passes the values as arguments to the other. A controller receives what it needs per call; it does not hold the form.
+- <strong>Moving values between objects</strong> is the view controller's job. It reads from one and passes the values as arguments to the other. A view state controller or a flow controller receives what it needs per call; it does not hold the form. A component controller holds the one model it created, and no other.
 - <strong>Only the writer mutates.</strong> The view controller does not call transitions on a controller's state. It calls the controller — `cancel()`, `reset()` — and the names say what the view controller wants, not which transition that is.
 
 ## Naming, inputs, and where it lives
 
-- <strong>Naming.</strong> Name each object for what it represents: `SyncAccountForm` for what the user fills in, `SyncAccountVerification` for how verifying is going, `NotebookExport` for how an export is going, a `*Loader` for a controller whose whole job is loading. `<Screen>StateController` writing `<Screen>State` — `NoteDetailStateController` and `NoteDetailState` — is the fallback when nothing more specific fits, not a required suffix.
+- <strong>Naming.</strong> Name each object for what it represents: `SyncAccountForm` for what the user fills in, `SyncAccountConnection` for how connecting is going, `NotebookExport` for how an export is going, a `*Loader` for a controller whose whole job is loading. `<Screen>StateController` writing `<Screen>State` — `NoteDetailStateController` and `NoteDetailState` — is the fallback when nothing more specific fits, not a required suffix. A component controller is named for what its control edits: `DefaultNotebookSelectionController` fills a `NotebookSelection`.
+- <strong>A role word in a name must be true.</strong> `…FlowController` is a flow controller, `…ActionController` an action controller, `…Loader` and `…StateController` a view state controller. A type that does the work itself is not named a controller.
 - <strong>Inputs live on the controller.</strong> A selected note, a scoped identifier — the owner sets a plain property, and its `didSet` invalidates and reloads. The state never has inputs; it has results.
 - <strong>One object per concern, one writer per object.</strong> A view controller may own several loaders and flow controllers for independent concerns, route its signals to them, and read all their state in its updaters. Concerns that cascade — one input invalidating another's data — belong in the same pair. Pieces with different writers never do.
-- <strong>One file, next to the screen.</strong> `UI/Screens/NoteDetail/NoteDetailStateController.swift`, per <a href="/guide/01-1-project-layout">Chapter 1.1</a>. The controller is Foundation-only, so it stays testable without a window; it lives in the app target rather than a package because it belongs to exactly one screen.
+- <strong>One file, next to the screen.</strong> `UI/Screens/NoteDetail/NoteDetailStateController.swift`, per <a href="/guide/01-1-project-layout">Chapter 1.1</a>. A loader is Foundation-only, so it stays testable without a window; it lives in the app target rather than a package because it belongs to exactly one screen. A component controller serves several screens, so it lives with the shared UI its control belongs to, not in any one screen's folder.
 - <strong>When there is no controller.</strong> State whose writer is the view controller itself is fine when nothing is loaded or run to fill it — a `@Tracked` value it derives from the model, or the navigation state in <a href="/guide/08-navigation">Chapter 8</a>. The moment loading or sequencing appears, the writer becomes a controller.
 
-## What gets tests
+## What gets tests, and what checks the rest
 
-- <strong>Yes:</strong> value types with rules and transitions; the editable state object's rules — is it complete, what does it produce; loaders.
-- <strong>No:</strong> flow controllers, view controllers, views, and a one-line combination of two values in a view.
+Every part of a screen is checked, each in its own way:
 
-If something untested contains a decision, the design is wrong, not the test coverage: move the decision into a value. <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> shows both kinds of test.
+<div class="table-wrap">
+<table>
+<thead><tr><th>Part</th><th>Checked by</th></tr></thead>
+<tbody>
+<tr><td>Value types with rules and transitions; a read-write model's rules — is it complete, what does it produce; view state controllers; helpers extracted from any other part</td><td>Unit tests</td></tr>
+<tr><td>How the view renders each state</td><td>Previews, looked at by the developer</td></tr>
+<tr><td>The view controller, flow controllers, component controllers, focus and keyboard, the real service behind a flow</td><td>Running the flow by hand</td></tr>
+</tbody>
+</table>
+</div>
+
+If something untested contains a decision, the design is wrong, not the test coverage: move the decision into a value. <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a> shows both kinds of unit test.
+
+<strong>Previews show every state.</strong> A view gets one preview per state that looks different, and the list comes from the state the view takes, not from memory: each case of an activity — idle, running, failed; each failure the view words differently; a form empty and complete, so every button is seen disabled and enabled; each optional intent present and absent; content at its extremes where the layout depends on it — an empty list, a very long title. Previews only protect when someone looks at them, so look through a view's previews again whenever the view or its state changes, and give a new case its preview in the same change.
+
+<strong>Running the flow checks the wiring</strong> that neither tests nor previews reach: each intent arrives at the right method; state finds its way back into the view; the flow moves on, closes or stops when it should; Return submits, Escape cancels, Tab moves in order; the real service answers the way the code expects; a reusable control stores what the user picks and follows a change made elsewhere. The run doesn't need to reach every state — the previews have shown them. Walk the happy path to its end, cancel while the work runs and take every other way out while it runs, and produce one failure to see that it shows and that the flow recovers.
+
+For the sync account sheet in <a href="/guide/07-7-screen-examples">Chapter 7.7</a>, that is: unit tests for the form's rules and the connection's transitions — a second run is refused, an answer after a cancel leaves no error, a cancellation is not a failure; previews of the form empty and complete, connecting, and failed; and by hand, connecting an account through to the closed sheet, cancelling while it connects, and connecting with the network off. A server error that is hard to produce by hand is covered by the test of how `SyncError` maps it and the preview that shows it.
 
 ## Which shape for which screen
 
@@ -340,9 +408,12 @@ If something untested contains a decision, the design is wrong, not the test cov
 <tbody>
 <tr><td>Fixed inputs, nothing changes</td><td>No state object</td><td>—</td></tr>
 <tr><td>Shows values derived from the model, recomputed on notifications, nothing async</td><td>A value with an <code>init</code> from the model, <code>@Tracked</code> on the view controller</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>Derived values</em></td></tr>
-<tr><td>Shows loaded data, reloaded when inputs or the model change</td><td>Loader and its model</td><td>This subchapter, <em>Loaded data</em></td></tr>
-<tr><td>The user fills in fields and submits; submitting is async and can fail</td><td>Editable form, flow controller, value for the activity</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>A form with an async submit</em></td></tr>
+<tr><td>Shows loaded data, reloaded when inputs or the model change</td><td>View state controller and its model</td><td>This subchapter, <em>Loaded data</em></td></tr>
+<tr><td>The user fills in fields and submits; submitting is async and can fail</td><td>Read-write form, flow controller, value for the activity</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>A form with an async submit</em></td></tr>
 <tr><td>A long-running operation with progress and cancel, no fields</td><td>Flow controller and its value</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>A long-running operation</em></td></tr>
+<tr><td>A loaded list the user also selects from or adds to</td><td>View state controller with its read-only model for the list; a read-write model for the selection and the input. Two writers, two objects</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>Several concerns on one screen</em></td></tr>
+<tr><td>The user edits a draft of a stored record, saved or discarded as one</td><td>Read-write model over the draft; saving is an Action that commits it</td><td><a href="/guide/05-10-core-data-models">Chapter 5.10</a>, the editing scratchpad</td></tr>
+<tr><td>A control that edits one stored value and is used on several screens</td><td>Read-write model, its view, a component controller</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>A reusable control with its own controller</em></td></tr>
 <tr><td>Several of the above on one screen</td><td>One object per writer; the view controller routes</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>Several concerns on one screen</em></td></tr>
 <tr><td>A parent picks a child or passes a selection down</td><td>Plain inputs on the child view controller</td><td><a href="/guide/07-7-screen-examples">Chapter 7.7</a>, <em>Parent and child view controllers</em></td></tr>
 </tbody>
@@ -354,11 +425,16 @@ If something untested contains a decision, the design is wrong, not the test cov
 - Does the view take anything other than state and closures?
 - Does any state object hold a reference to another, or have two writers?
 - Can every preview be written without a controller?
+- Does every state that looks different have a preview?
 - Does the view have a closure that reports a change instead of an intent?
 - Does the view controller read state after an `await` to learn how a flow ended, instead of using its return value?
+- Does the view controller keep the task of a flow, or cancel anything but the flow's controller?
+- Does a flow controller build an Action or call a manager to change the model, instead of awaiting an action controller?
+- Does a flow controller or its value map an error, or define a failure type of its own, instead of holding the app's error as it came?
+- Does a component controller read another controller's state, take values from its owner, activate itself, or decide something?
 - Does anything untested decide something?
 
 <div class="seealso">
 <strong>Ahead in this guide</strong>
-The view controller that owns the state, assembles the components, and coordinates is next: <a href="/guide/07-3-view-controllers">Chapter 7.3</a>. The activation lifecycle behind the view controller's <code>observeState()</code> — and which of <code>@StateObserving</code>, <code>@Tracked</code> and <code>@Observable</code> goes on which type — is <a href="/guide/07-4-state-observing">Chapter 7.4</a>. The shapes other than loaded data, each built end to end, are <a href="/guide/07-7-screen-examples">Chapter 7.7</a>. Testing a loader on the model it writes, and a value on its transitions, is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
+The view controller that owns the state, assembles the components, and coordinates is next: <a href="/guide/07-3-view-controllers">Chapter 7.3</a>. The activation lifecycle behind the view controller's <code>observeState()</code> — and which of <code>@StateObserving</code>, <code>@Tracked</code> and <code>@Observable</code> goes on which type — is <a href="/guide/07-4-state-observing">Chapter 7.4</a>. The shapes other than loaded data, each built end to end, are <a href="/guide/07-7-screen-examples">Chapter 7.7</a>. Where a failure the view shows comes from, and the texts it carries, is <a href="/guide/05-11-errors">Chapter 5.11</a>. Testing a loader on the model it writes, and a value on its transitions, is <a href="/guide/09-6-testing-each-layer">Chapter 9.6</a>.
 </div>
